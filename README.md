@@ -280,4 +280,6 @@ The following are potential future improvements, not features currently provided
 
 ## License
 
-No `LICENSE` file is currently present. Until a license is added, the repository has no explicit open-source license; do not assume that redistribution or other uses are permitted. Add a license that reflects the project's intended terms before publishing it as an open-source project.
+DocMind is open-source software licensed under the [Apache License, Version 2.0](LICENSE). You are free to use, modify, and redistribute DocMind, including for commercial purposes, subject to the terms and conditions of that license.
+
+The project license applies to DocMind itself; it does not automatically apply to third-party dependencies, AI models, or external datasets. Those may be subject to separate license terms.
