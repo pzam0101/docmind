@@ -57,6 +57,8 @@ For access from another machine on your LAN, use `http://YOUR_SERVER_IP:8000` an
 - Resumable indexing: re-upload the same PDF after interruption; already stored chunk indexes are skipped
 - BGE-M3 embeddings stored in ChromaDB
 - Semantic retrieval + Qwen answer generation
+- Conversational follow-ups with fresh document retrieval each turn
+- Browser-local chat history with conversation titles and deletion
 - Source filename and page metadata
 - List and delete indexed documents
 - Health endpoint for Ollama/model configuration
@@ -80,6 +82,8 @@ curl -X POST http://localhost:8000/api/ask \
   -H 'Content-Type: application/json' \
   -d '{"question":"Summarize the main topics in this document.","top_k":5}'
 ```
+
+Both ask endpoints accept optional `history` containing prior `user` and `assistant` messages. Chat history is stored in the browser's LocalStorage, not in ChromaDB or on the server.
 
 For Server-Sent Events with incremental answer tokens:
 

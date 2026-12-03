@@ -8,7 +8,7 @@ import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import chromadb
 import fitz
@@ -55,9 +55,15 @@ collection = client.get_or_create_collection(
 jobs: dict[str, dict[str, Any]] = {}
 
 
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=8000)
+
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=2, max_length=4000)
     top_k: int = Field(default=TOP_K, ge=1, le=20)
+    history: list[ChatMessage] = Field(default_factory=list, max_length=12)
 
 
 class AskResponse(BaseModel):
@@ -302,7 +308,7 @@ def list_documents():
             "total_chunks": collection.count()}
 
 
-def prepare_answer(request: AskRequest) -> tuple[str, list[dict[str, Any]]]:
+def prepare_answer(request: AskRequest) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
@@ -310,7 +316,12 @@ def prepare_answer(request: AskRequest) -> tuple[str, list[dict[str, Any]]]:
         raise HTTPException(status_code=400, detail="Your knowledge base is empty. Upload a PDF first.")
 
     try:
-        query_vector = embed_texts([question])[0]
+        recent_history = request.history[-4:]
+        retrieval_query = "\n".join([
+            *(f"{message.role}: {message.content[:1200]}" for message in recent_history),
+            f"user: {question}",
+        ])
+        query_vector = embed_texts([retrieval_query])[0]
         results = collection.query(
             query_embeddings=[query_vector],
             n_results=min(request.top_k, collection.count()),
@@ -341,8 +352,9 @@ def prepare_answer(request: AskRequest) -> tuple[str, list[dict[str, Any]]]:
             })
             seen.add(key)
 
-    prompt = f"""You are a precise document question-answering assistant.
-Answer the user's question using only the supplied context.
+    system_prompt = f"""You are a precise document question-answering assistant.
+Use previous conversation messages to understand follow-up questions.
+Answer factual questions using only the supplied document context.
 If the answer is not present in the context, clearly say that the documents do not provide enough information.
 Do not invent facts. Cite sources inline using [filename, page N].
 Answer in the same language as the user's question.
@@ -350,21 +362,24 @@ Give the answer directly; do not include private step-by-step reasoning.
 
 CONTEXT:
 {chr(10).join(context_parts)}
-
-QUESTION:
-{question}
 """
 
-    return prompt, sources
+    messages = [{"role": "system", "content": system_prompt}]
+    messages.extend(
+        {"role": message.role, "content": message.content}
+        for message in request.history[-12:]
+    )
+    messages.append({"role": "user", "content": question})
+    return messages, sources
 
 
 @app.post("/api/ask", response_model=AskResponse)
 def ask(request: AskRequest):
-    prompt, sources = prepare_answer(request)
+    messages, sources = prepare_answer(request)
     try:
         response = ollama.chat(
             model=LLM_MODEL,
-            messages=[{"role": "user", "content": prompt}],
+            messages=messages,
             think=True,
             stream=False,
             options={**GENERATION_OPTIONS, "num_predict": THINKING_TOKEN_LIMIT},
@@ -374,7 +389,7 @@ def ask(request: AskRequest):
             logger.warning("Ollama returned no answer with thinking enabled; retrying without thinking.")
             response = ollama.chat(
                 model=LLM_MODEL,
-                messages=[{"role": "user", "content": prompt}],
+                messages=messages,
                 think=False,
                 stream=False,
                 options=GENERATION_OPTIONS.copy(),
@@ -390,7 +405,7 @@ def ask(request: AskRequest):
 
 @app.post("/api/ask/stream")
 def ask_stream(request: AskRequest):
-    prompt, sources = prepare_answer(request)
+    messages, sources = prepare_answer(request)
 
     def event(data: dict[str, Any]) -> str:
         return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
@@ -401,7 +416,7 @@ def ask_stream(request: AskRequest):
         try:
             for chunk in ollama.chat(
                 model=LLM_MODEL,
-                messages=[{"role": "user", "content": prompt}],
+                messages=messages,
                 think=True,
                 stream=True,
                 options={**GENERATION_OPTIONS, "num_predict": THINKING_TOKEN_LIMIT},
@@ -419,7 +434,7 @@ def ask_stream(request: AskRequest):
                 })
                 for chunk in ollama.chat(
                     model=LLM_MODEL,
-                    messages=[{"role": "user", "content": prompt}],
+                    messages=messages,
                     think=False,
                     stream=True,
                     options=GENERATION_OPTIONS.copy(),
