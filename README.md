@@ -70,6 +70,7 @@ For access from another machine on your LAN, use `http://YOUR_SERVER_IP:8000` an
 | GET | `/api/jobs/{job_id}` | Ingestion progress |
 | GET | `/api/documents` | List indexed PDFs |
 | POST | `/api/ask` | Ask a question |
+| POST | `/api/ask/stream` | Ask a question and stream answer events (SSE) |
 | DELETE | `/api/documents/{file_hash}` | Delete one document and its chunks |
 
 Example question:
@@ -80,9 +81,19 @@ curl -X POST http://localhost:8000/api/ask \
   -d '{"question":"Summarize the main topics in this document.","top_k":5}'
 ```
 
+For Server-Sent Events with incremental answer tokens:
+
+```bash
+curl -N -X POST http://localhost:8000/api/ask/stream \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"Summarize the main topics in this document.","top_k":5}'
+```
+
+The stream emits a `sources` event, incremental `token` events, then `done` (or `error` if generation fails).
+
 ## Notes
 
 - This version extracts selectable PDF text. Scanned/image-only PDFs need OCR; OCR is not included yet.
 - Job progress is held in memory. ChromaDB data is persistent. If the server restarts during ingestion, upload the same PDF again to resume from saved chunks.
 - Keep this app behind a trusted network or add authentication before exposing it to the public internet.
-- `think=False` is used for Ollama chat to avoid returning reasoning-only output on models that support the parameter.
+- Ollama thinking is enabled for answers. If a model returns thinking without answer text, DocMind retries final-answer generation without thinking. The UI streams only the final answer; private step-by-step reasoning is not sent to the browser.

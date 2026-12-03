@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import logging
 import os
 import shutil
 import uuid
@@ -12,7 +14,7 @@ import chromadb
 import fitz
 import ollama
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -31,6 +33,8 @@ CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
 EMBED_BATCH_SIZE = int(os.getenv("EMBED_BATCH_SIZE", "16"))
 TOP_K = int(os.getenv("TOP_K", "5"))
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "500"))
+THINKING_TOKEN_LIMIT = 512
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="DocMind",
@@ -297,8 +301,7 @@ def list_documents():
             "total_chunks": collection.count()}
 
 
-@app.post("/api/ask", response_model=AskResponse)
-def ask(request: AskRequest):
+def prepare_answer(request: AskRequest) -> tuple[str, list[dict[str, Any]]]:
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
@@ -342,6 +345,7 @@ Answer the user's question using only the supplied context.
 If the answer is not present in the context, clearly say that the documents do not provide enough information.
 Do not invent facts. Cite sources inline using [filename, page N].
 Answer in the same language as the user's question.
+Give the answer directly; do not include private step-by-step reasoning.
 
 CONTEXT:
 {chr(10).join(context_parts)}
@@ -349,20 +353,93 @@ CONTEXT:
 QUESTION:
 {question}
 """
+
+    return prompt, sources
+
+
+@app.post("/api/ask", response_model=AskResponse)
+def ask(request: AskRequest):
+    prompt, sources = prepare_answer(request)
     try:
         response = ollama.chat(
             model=LLM_MODEL,
             messages=[{"role": "user", "content": prompt}],
-            think=False,
+            think=True,
             stream=False,
+            options={"num_predict": THINKING_TOKEN_LIMIT},
         )
         answer = response.message.content or ""
         if not answer.strip():
-            raise RuntimeError("The model returned an empty answer.")
+            logger.warning("Ollama returned no answer with thinking enabled; retrying without thinking.")
+            response = ollama.chat(
+                model=LLM_MODEL,
+                messages=[{"role": "user", "content": prompt}],
+                think=False,
+                stream=False,
+            )
+            answer = response.message.content or ""
+        if not answer.strip():
+            raise RuntimeError("The model returned an empty answer after retrying without thinking.")
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Generation failed: {exc}")
 
     return AskResponse(answer=answer, sources=sources)
+
+
+@app.post("/api/ask/stream")
+def ask_stream(request: AskRequest):
+    prompt, sources = prepare_answer(request)
+
+    def event(data: dict[str, Any]) -> str:
+        return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+    def generate():
+        yield event({"type": "sources", "sources": sources})
+        answer_parts = []
+        try:
+            for chunk in ollama.chat(
+                model=LLM_MODEL,
+                messages=[{"role": "user", "content": prompt}],
+                think=True,
+                stream=True,
+                options={"num_predict": THINKING_TOKEN_LIMIT},
+            ):
+                content = getattr(chunk.message, "content", None) or ""
+                if content:
+                    answer_parts.append(content)
+                    yield event({"type": "token", "text": content})
+
+            if not "".join(answer_parts).strip():
+                logger.warning("Ollama returned no streamed answer with thinking enabled; retrying without thinking.")
+                yield event({
+                    "type": "status",
+                    "message": "Thinking did not produce an answer; generating the final response.",
+                })
+                for chunk in ollama.chat(
+                    model=LLM_MODEL,
+                    messages=[{"role": "user", "content": prompt}],
+                    think=False,
+                    stream=True,
+                ):
+                    content = getattr(chunk.message, "content", None) or ""
+                    if content:
+                        answer_parts.append(content)
+                        yield event({"type": "token", "text": content})
+            if not "".join(answer_parts).strip():
+                yield event({
+                    "type": "error",
+                    "message": "The model returned an empty answer after retrying without thinking.",
+                })
+                return
+            yield event({"type": "done"})
+        except Exception as exc:
+            yield event({"type": "error", "message": f"Generation failed: {exc}"})
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.delete("/api/documents/{file_hash}")
