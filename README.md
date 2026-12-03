@@ -56,9 +56,10 @@ For access from another machine on your LAN, use `http://YOUR_SERVER_IP:8000` an
 - SHA-256 document identity
 - Resumable indexing: re-upload the same PDF after interruption; already stored chunk indexes are skipped
 - BGE-M3 embeddings stored in ChromaDB
-- Semantic retrieval + Qwen answer generation
+- Semantic retrieval + answer generation with the selected Ollama model
 - Conversational follow-ups with fresh document retrieval each turn
 - Browser-local chat history with conversation titles and deletion
+- Dynamic selection of locally installed Ollama chat models
 - Source filename and page metadata
 - List and delete indexed documents
 - Health endpoint for Ollama/model configuration
@@ -68,6 +69,7 @@ For access from another machine on your LAN, use `http://YOUR_SERVER_IP:8000` an
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/api/health` | Ollama and collection health |
+| GET | `/api/models` | List locally installed Ollama models |
 | POST | `/api/upload` | Upload and index a PDF |
 | GET | `/api/jobs/{job_id}` | Ingestion progress |
 | GET | `/api/documents` | List indexed PDFs |
@@ -102,3 +104,4 @@ The stream emits a `sources` event, incremental `token` events, then `done` (or 
 - Keep this app behind a trusted network or add authentication before exposing it to the public internet.
 - Ollama thinking is enabled for answers. If a model returns thinking without answer text, DocMind retries final-answer generation without thinking. The UI streams only the final answer; private step-by-step reasoning is not sent to the browser.
 - Answer generation uses a lower temperature (`0.2`) and `top_p` (`0.8`) to reduce randomness.
+- The selected Ollama model is saved in browser LocalStorage and affects answer generation only; embeddings continue using `EMBED_MODEL`.

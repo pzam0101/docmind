@@ -64,6 +64,7 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=2, max_length=4000)
     top_k: int = Field(default=TOP_K, ge=1, le=20)
     history: list[ChatMessage] = Field(default_factory=list, max_length=12)
+    model: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class AskResponse(BaseModel):
@@ -217,6 +218,36 @@ def health():
         "collection": COLLECTION_NAME,
         "collection_count": collection.count(),
     }
+
+
+def local_model_names() -> list[str]:
+    try:
+        response = ollama.list()
+    except Exception as exc:
+        logger.warning("Unable to list local Ollama models: %s", exc)
+        raise HTTPException(status_code=503, detail=f"Ollama is unavailable: {exc}")
+    return sorted({model.model for model in response.models if model.model})
+
+
+@app.get("/api/models")
+def list_local_models():
+    return {"models": local_model_names(), "default_model": LLM_MODEL}
+
+
+def resolve_generation_model(requested_model: str | None) -> str:
+    models = local_model_names()
+    if not models:
+        raise HTTPException(
+            status_code=503,
+            detail="No local Ollama models are installed. Install a model and refresh the list.",
+        )
+    model = requested_model or LLM_MODEL
+    if model not in models:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Model '{model}' is not installed locally. Refresh the model list and select an available model.",
+        )
+    return model
 
 
 @app.post("/api/upload")
@@ -375,10 +406,11 @@ CONTEXT:
 
 @app.post("/api/ask", response_model=AskResponse)
 def ask(request: AskRequest):
+    model = resolve_generation_model(request.model)
     messages, sources = prepare_answer(request)
     try:
         response = ollama.chat(
-            model=LLM_MODEL,
+            model=model,
             messages=messages,
             think=True,
             stream=False,
@@ -388,7 +420,7 @@ def ask(request: AskRequest):
         if not answer.strip():
             logger.warning("Ollama returned no answer with thinking enabled; retrying without thinking.")
             response = ollama.chat(
-                model=LLM_MODEL,
+                model=model,
                 messages=messages,
                 think=False,
                 stream=False,
@@ -405,6 +437,7 @@ def ask(request: AskRequest):
 
 @app.post("/api/ask/stream")
 def ask_stream(request: AskRequest):
+    model = resolve_generation_model(request.model)
     messages, sources = prepare_answer(request)
 
     def event(data: dict[str, Any]) -> str:
@@ -415,7 +448,7 @@ def ask_stream(request: AskRequest):
         answer_parts = []
         try:
             for chunk in ollama.chat(
-                model=LLM_MODEL,
+                model=model,
                 messages=messages,
                 think=True,
                 stream=True,
@@ -433,7 +466,7 @@ def ask_stream(request: AskRequest):
                     "message": "Thinking did not produce an answer; generating the final response.",
                 })
                 for chunk in ollama.chat(
-                    model=LLM_MODEL,
+                    model=model,
                     messages=messages,
                     think=False,
                     stream=True,
