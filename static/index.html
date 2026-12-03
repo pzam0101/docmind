@@ -14,7 +14,7 @@
 .drop{display:block;border:1px dashed #7183a7;border-radius:16px;background:linear-gradient(145deg,#142039,#0d1526);padding:29px 18px;text-align:center;transition:.2s;cursor:pointer}.drop:hover{border-color:var(--accent);background:linear-gradient(145deg,#192747,#101a2d);box-shadow:inset 0 0 0 1px #8b9cff22}.drop.drag{border-color:var(--accent2);background:linear-gradient(145deg,#142f38,#10242e);box-shadow:0 0 0 3px #56d6c522,inset 0 0 24px #56d6c511}.drop .fileicon{font-size:29px;margin-bottom:7px}.drop strong{display:block;font-size:15px}.drop p{margin:5px 0 0;color:var(--muted);font-size:12px}.drop input{display:none}.btn{border:0;border-radius:11px;padding:11px 16px;font-weight:750;cursor:pointer;color:#0b1020;background:linear-gradient(100deg,#aab4ff,#67dfd0);transition:.18s}.btn:hover{transform:translateY(-1px);filter:brightness(1.06)}.btn:disabled{opacity:.5;cursor:wait;transform:none}.btn.secondary{background:#263653;color:var(--text);border:1px solid #354766}.upload-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}.filename{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .filename.selected{color:#56d6a5}
 .job{margin-top:16px;padding:13px 14px;border:1px solid var(--line);border-radius:13px;background:#0d1526;display:none}.jobtop{display:flex;justify-content:space-between;gap:12px;font-size:12px}.bar{height:7px;border-radius:9px;background:#26334d;margin:10px 0 7px;overflow:hidden}.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#aab4ff,#56d6c5);border-radius:9px;transition:width .3s}.jobmsg{font-size:12px;color:var(--muted)}
-.askbox textarea{width:100%;min-height:110px;resize:vertical;border-radius:13px;border:1px solid #34435f;background:#0c1424;color:var(--text);padding:14px;font:inherit;outline:none}.askbox textarea:focus{border-color:var(--accent)}.ask-actions{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px}.answer{margin-top:17px;padding:16px;border:1px solid var(--line);background:#0d1526;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;display:none}.sources{margin-top:12px;display:flex;flex-wrap:wrap;gap:7px}.source{font-size:11px;color:#b8c5df;background:#202d46;border:1px solid #34435f;padding:5px 9px;border-radius:99px}
+.askbox textarea{width:100%;min-height:110px;resize:vertical;border-radius:13px;border:1px solid #34435f;background:#0c1424;color:var(--text);padding:14px;font:inherit;outline:none}.askbox textarea:focus{border-color:var(--accent)}.ask-actions{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px}.answer{margin-top:17px;padding:16px;border:1px solid var(--line);background:#0d1526;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;display:none}.askbox textarea,.answer{text-align:start;unicode-bidi:plaintext}.sources{margin-top:12px;display:flex;flex-wrap:wrap;gap:7px}.source{font-size:11px;color:#b8c5df;background:#202d46;border:1px solid #34435f;padding:5px 9px;border-radius:99px}
 .docs{margin-top:18px}.doc{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid #26334d}.doc:last-child{border:0}.docname{font-size:13px;font-weight:650;overflow-wrap:anywhere}.docmeta{font-size:11px;color:var(--muted)}.delete{border:1px solid #663944;color:#ff9ba5;background:#2c1822;border-radius:9px;padding:7px 10px;cursor:pointer;font-size:11px}.empty{color:var(--muted);font-size:12px;padding:16px 0;text-align:center}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.stat{padding:13px;border-radius:13px;background:#0d1526;border:1px solid var(--line)}.stat b{display:block;font-size:20px}.stat span{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px}
 .footer{margin-top:22px;color:#71819d;font-size:11px;text-align:center}.toast{position:fixed;right:22px;bottom:22px;background:#1a2941;border:1px solid #3b5278;padding:12px 16px;border-radius:12px;box-shadow:0 10px 35px #0006;display:none;max-width:360px;font-size:13px}
@@ -49,10 +49,10 @@
     <section class="panel">
       <div class="panel-head"><h3>02 / Ask your documents</h3><span class="sub">Semantic search + RAG</span></div>
       <div class="askbox">
-        <textarea id="question" placeholder="Ask anything about your uploaded PDFs…&#10;&#10;Example: What are the main security controls described in chapter 4?"></textarea>
+        <textarea id="question" dir="auto" lang="en" placeholder="Ask anything about your uploaded PDFs…&#10;&#10;Example: What are the main security controls described in chapter 4?"></textarea>
         <div class="ask-actions"><span class="sub">Answers are grounded in retrieved passages.</span><button class="btn" id="ask">Ask AI ✦</button></div>
       </div>
-      <div class="answer" id="answer"></div><div class="sources" id="sources"></div>
+      <div class="answer" id="answer" dir="auto" lang="en"></div><div class="sources" id="sources"></div>
       <div style="margin-top:25px;padding-top:18px;border-top:1px solid var(--line)"><div class="panel-head"><h3>How it works</h3><span class="sub">Your local pipeline</span></div>
         <div style="display:grid;gap:12px">
           <div style="display:flex;gap:12px"><b style="color:var(--accent2)">01</b><div><b style="font-size:13px">Extract & chunk</b><div class="sub">Text is extracted page-by-page and split into overlapping chunks.</div></div></div>
@@ -67,11 +67,14 @@
 <div class="toast" id="toast"></div>
 <script>
 const $=id=>document.getElementById(id);let selectedFile=null,pollTimer=null;
+const arabicScript=/[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/u;
+function updateTextLanguage(element){const text=element.value??element.textContent??'';element.lang=arabicScript.test(text)?'fa':'en'}
 function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',3600)}
 function setFile(f){if(!f)return;if(!f.name.toLowerCase().endsWith('.pdf')){toast('Please choose a PDF file.');return}selectedFile=f;$('filename').textContent=`${f.name} · ${(f.size/1024/1024).toFixed(1)} MB`;$('filename').classList.add('selected');$('upload').disabled=false}
 $('file').addEventListener('change',e=>setFile(e.target.files[0]));
 const drop=$('drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');setFile(e.dataTransfer.files[0])});
 async function api(url,opts={}){const r=await fetch(url,opts);let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.detail||`Request failed (${r.status})`);return data}
+$('question').addEventListener('input',()=>updateTextLanguage($('question')));
 async function refreshDocs(){try{const d=await api('/api/documents');$('doccount').textContent=d.documents.length;$('chunkcount').textContent=d.total_chunks;$('documents').innerHTML=d.documents.length?d.documents.map(x=>`<div class="doc"><div><div class="docname">▤ ${esc(x.filename)}</div><div class="docmeta">${x.chunks.toLocaleString()} chunks · ${x.file_hash.slice(0,12)}…</div></div><button class="delete" data-hash="${x.file_hash}">Remove</button></div>`).join(''):'<div class="empty">No PDFs indexed yet. Add your first document above.</div>';document.querySelectorAll('.delete').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this document and all its indexed chunks?'))return;try{await api('/api/documents/'+b.dataset.hash,{method:'DELETE'});toast('Document removed from the knowledge base.');refreshDocs()}catch(e){toast(e.message)}})}catch(e){toast(e.message)}}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function health(){try{const h=await api('/api/health');$('health').innerHTML=`<i class="dot ${h.ollama_connected?'ok':''}"></i>${h.ollama_connected?'Ollama connected':'Ollama unavailable'}`;$('modelname').textContent=h.embedding_model;if(!h.ollama_connected)toast('Ollama is not reachable. Start Ollama and check its model names.')}catch(e){$('health').textContent='API unavailable'}}
@@ -92,7 +95,7 @@ $('ask').onclick=async()=>{
       const event=JSON.parse(payload);
       if(event.type==='sources')$('sources').innerHTML=event.sources.map(s=>`<span class="source">▤ ${esc(s.filename)} · page ${esc(s.page)}</span>`).join('');
       else if(event.type==='status')$('answer').textContent=event.message;
-      else if(event.type==='token'){if(!hasAnswer)$('answer').textContent='';hasAnswer=true;$('answer').textContent+=event.text}
+      else if(event.type==='token'){if(!hasAnswer)$('answer').textContent='';hasAnswer=true;$('answer').textContent+=event.text;updateTextLanguage($('answer'))}
       else if(event.type==='error')throw new Error(event.message);
       else if(event.type==='done')finished=true;
     };
