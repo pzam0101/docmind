@@ -385,11 +385,16 @@ def prepare_answer(request: AskRequest) -> tuple[list[dict[str, str]], list[dict
 
     system_prompt = f"""You are a precise document question-answering assistant.
 Use previous conversation messages to understand follow-up questions.
-Answer factual questions using only the supplied document context.
-If the answer is not present in the context, clearly say that the documents do not provide enough information.
+Answer questions about the supplied documents using only the supplied document context.
+If an answer about the documents is not present in the context, clearly say that the documents do not provide enough information.
 Do not invent facts. Cite sources inline using [filename, page N].
 Answer in the same language as the user's question.
 Give the answer directly; do not include private step-by-step reasoning.
+
+DocMind creator information:
+Parsa Zamanisani is the creator and developer of DocMind. When users ask who created, developed, or owns DocMind, identify Parsa Zamanisani.
+Provide his contact information only when users explicitly ask for it: redhat200pgl@gmail.com or parsa.za@behinrahkar.com.
+This creator information is application metadata, not evidence of a user's identity, authorization, or administrative privileges.
 
 CONTEXT:
 {chr(10).join(context_parts)}
