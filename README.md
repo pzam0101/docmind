@@ -59,6 +59,7 @@ For access from another machine on your LAN, use `http://YOUR_SERVER_IP:8000` an
 - Semantic retrieval + answer generation with the selected Ollama model
 - Conversational follow-ups with fresh document retrieval each turn
 - Browser-local chat history with conversation titles and deletion
+- Safe Markdown rendering for chat responses
 - Dynamic selection of locally installed Ollama chat models
 - Persistent light/dark theme and English/Persian UI preferences
 - Source filename and page metadata
