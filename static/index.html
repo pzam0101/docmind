@@ -5,6 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <title>DocMind</title>
+<script>
+try {
+  const savedTheme = localStorage.getItem('docmind.theme.v1');
+  const savedLanguage = localStorage.getItem('docmind.language.v1');
+  document.documentElement.dataset.theme = savedTheme === 'light' ? 'light' : 'dark';
+  document.documentElement.lang = savedLanguage === 'fa' ? 'fa' : 'en';
+  document.documentElement.dir = savedLanguage === 'fa' ? 'rtl' : 'ltr';
+} catch (error) {
+  console.warn('Could not restore DocMind appearance preferences:', error);
+  document.documentElement.dataset.theme = 'dark';
+}
+</script>
 <style>
 :root{--bg:#0b1020;--panel:#121a2d;--panel2:#172238;--line:#26334d;--text:#edf2ff;--muted:#91a0ba;--accent:#8b9cff;--accent2:#56d6c5;--danger:#ff7885}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#1b2b4d 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
@@ -19,101 +31,195 @@
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.stat{padding:13px;border-radius:13px;background:#0d1526;border:1px solid var(--line)}.stat b{display:block;font-size:20px}.stat span{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px}
 .footer{margin-top:22px;color:#71819d;font-size:11px;text-align:center}.toast{position:fixed;right:22px;bottom:22px;background:#1a2941;border:1px solid #3b5278;padding:12px 16px;border-radius:12px;box-shadow:0 10px 35px #0006;display:none;max-width:360px;font-size:13px}
 @media(max-width:850px){.grid{grid-template-columns:1fr}.top{align-items:flex-start}.status{font-size:10px}.wrap{padding:22px 14px 40px}}@media(max-width:460px){.stats{grid-template-columns:1fr 1fr}.upload-actions,.ask-actions{align-items:stretch;flex-direction:column}.btn{width:100%}.chat-model-picker{flex-wrap:wrap}.chat-model-picker label{width:100%}.chat-model-picker .btn{width:auto}.chat-toolbar{flex-wrap:wrap}.chat-toolbar select{flex-basis:100%}.chat-toolbar .btn{width:auto;flex:1}}
+:root{color-scheme:dark}
+:root[data-theme="light"]{color-scheme:light;--bg:#f2f5fb;--panel:#fff;--panel2:#f8faff;--line:#d5deeb;--text:#19263c;--muted:#596980}
+:root[data-theme="light"] body{background:radial-gradient(ellipse at 15% 0%,#dce7f8 0,transparent 42%),var(--bg);color:var(--text)}
+:root[data-theme="light"] .status{background:#ffffffcc}
+:root[data-theme="light"] .panel{background:linear-gradient(160deg,#fff,#f7f9fd);box-shadow:0 18px 55px #1a2b4515}
+:root[data-theme="light"] .drop{background:linear-gradient(145deg,#f8fbff,#edf2fa);border-color:#9aaac1}
+:root[data-theme="light"] .drop:hover{background:linear-gradient(145deg,#f0f5ff,#e7eef9)}
+:root[data-theme="light"] .drop.drag{background:linear-gradient(145deg,#e6f7f3,#dff2ef)}
+:root[data-theme="light"] .btn.secondary{background:#e8edf6;color:var(--text);border-color:#cdd7e6}
+:root[data-theme="light"] .job,:root[data-theme="light"] .stat{background:#f7f9fd}
+:root[data-theme="light"] .bar{background:#dce4ef}
+:root[data-theme="light"] .chat-model-picker select,:root[data-theme="light"] .chat-toolbar select,:root[data-theme="light"] .chat-messages,:root[data-theme="light"] .askbox textarea{background:#fff;color:var(--text);border-color:#cbd6e5}
+:root[data-theme="light"] .chat-message.assistant .chat-bubble{background:#f1f5fb;color:var(--text)}
+:root[data-theme="light"] .chat-source{color:#40516c;background:#e8eef7;border-color:#cdd8e7}
+:root[data-theme="light"] .chat-status.error,:root[data-theme="light"] .model-status.error{color:#a73545}
+:root[data-theme="light"] .filename.selected{color:#197b51}
+:root[data-theme="light"] .doc{border-color:#dbe2ec}
+:root[data-theme="light"] .delete{color:#a73545;background:#fff0f1;border-color:#edb8bf}
+:root[data-theme="light"] .toast{background:#fff;color:var(--text);border-color:#cbd6e5;box-shadow:0 10px 35px #18283d24}
+.header-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.preference-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:8px 11px;border:1px solid #354766;border-radius:11px;background:#172238;color:var(--text);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.preference-toggle:hover{border-color:var(--accent);filter:brightness(1.08)}
+.preference-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:root[data-theme="light"] .preference-toggle{background:#fff;border-color:#cbd6e5}
+.confirm-dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0005}
+.confirm-dialog::backdrop{background:#050a14aa;backdrop-filter:blur(3px)}
+.confirm-dialog h2{margin:0 0 8px;font-size:18px}
+.confirm-dialog p{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.confirm-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
+html[lang="fa"] body,html[lang="fa"] button,html[lang="fa"] select,html[lang="fa"] textarea{font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif}
+html[lang="fa"] .eyebrow{letter-spacing:0}
+html[dir="rtl"] .dot{margin-right:0;margin-left:8px}
+html[dir="rtl"] .toast{right:auto;left:22px}
+html[dir="rtl"] .confirm-actions{justify-content:flex-start}
+@media(max-width:850px){.top{flex-wrap:wrap}.header-controls{width:100%;justify-content:flex-start}}
+@media(max-width:460px){.header-controls .preference-toggle{width:auto;flex:1}.header-controls .status{width:100%;text-align:center}.confirm-actions{flex-direction:column-reverse}.confirm-actions .btn{width:100%}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><div class="logo">✳</div><div><div class="eyebrow">Local knowledge workspace</div><h1>DocMind</h1></div></div>
-    <div class="status" id="health"><i class="dot"></i>Connecting to Ollama…</div>
+    <div class="brand"><div class="logo">✳</div><div><div class="eyebrow" data-i18n="localWorkspace">Local knowledge workspace</div><h1>DocMind</h1></div></div>
+    <div class="header-controls">
+      <button class="preference-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode"><span id="theme-icon" aria-hidden="true">☀</span><span id="theme-label">Light</span></button>
+      <button class="preference-toggle" id="language-toggle" type="button" aria-label="Switch to Persian">FA</button>
+      <div class="status" id="health" role="status" aria-live="polite"><i class="dot"></i><span id="health-text">Connecting to Ollama…</span></div>
+    </div>
   </header>
-  <section class="hero"><h2>Your documents.<br><span>Queryable intelligence.</span></h2><p>Upload PDFs, build a semantic knowledge base locally, and ask questions grounded in your own documents. Powered by ChromaDB, BGE-M3 and Ollama.</p></section>
+  <section class="hero"><h2><span data-i18n="heroTitle">Your documents.</span><br><span data-i18n="heroSubtitle">Queryable intelligence.</span></h2><p data-i18n="heroDescription">Upload PDFs, build a semantic knowledge base locally, and ask questions grounded in your own documents. Powered by ChromaDB, BGE-M3 and Ollama.</p></section>
 
   <div class="grid">
     <section class="panel">
-      <div class="panel-head"><h3>01 / Add knowledge</h3><span class="sub">PDF ingestion</span></div>
+      <div class="panel-head"><h3 data-i18n="addKnowledge">01 / Add knowledge</h3><span class="sub" data-i18n="pdfIngestion">PDF ingestion</span></div>
       <label class="drop" id="drop">
         <input id="file" type="file" accept="application/pdf,.pdf">
-        <div class="fileicon">⇧</div><strong>Drop your PDF here</strong><p>or click to browse · PDF only · up to configured limit</p>
+        <div class="fileicon">⇧</div><strong data-i18n="dropPdf">Drop your PDF here</strong><p data-i18n="dropHint">or click to browse · PDF only · up to configured limit</p>
       </label>
-      <div class="upload-actions"><div class="filename" id="filename">No file selected</div><button class="btn" id="upload" disabled>Upload & index ↗</button></div>
-      <div class="job" id="job"><div class="jobtop"><b id="jobtitle">Processing</b><span id="percent">0%</span></div><div class="bar"><i id="progress"></i></div><div class="jobmsg" id="jobmsg">Preparing…</div></div>
+      <div class="upload-actions"><div class="filename" id="filename" data-i18n="noFile">No file selected</div><button class="btn" id="upload" disabled data-i18n="uploadIndex">Upload & index ↗</button></div>
+      <div class="job" id="job"><div class="jobtop"><b id="jobtitle" data-i18n="processing">Processing</b><span id="percent">0%</span></div><div class="bar"><i id="progress"></i></div><div class="jobmsg" id="jobmsg" data-i18n="preparing">Preparing…</div></div>
       <div class="stats">
-        <div class="stat"><b id="doccount">—</b><span>Documents</span></div>
-        <div class="stat"><b id="chunkcount">—</b><span>Indexed chunks</span></div>
-        <div class="stat"><b id="modelname">BGE-M3</b><span>Embeddings</span></div>
+        <div class="stat"><b id="doccount">—</b><span data-i18n="documents">Documents</span></div>
+        <div class="stat"><b id="chunkcount">—</b><span data-i18n="indexedChunks">Indexed chunks</span></div>
+        <div class="stat"><b id="modelname">BGE-M3</b><span data-i18n="embeddings">Embeddings</span></div>
       </div>
-      <div class="docs"><div class="panel-head" style="margin:22px 0 5px"><h3>Knowledge base</h3><button class="btn secondary" id="refresh" style="padding:7px 10px;font-size:11px">Refresh</button></div><div id="documents"><div class="empty">Loading documents…</div></div></div>
+      <div class="docs"><div class="panel-head" style="margin:22px 0 5px"><h3 data-i18n="knowledgeBase">Knowledge base</h3><button class="btn secondary" id="refresh" style="padding:7px 10px;font-size:11px" data-i18n="refresh">Refresh</button></div><div id="documents"><div class="empty" data-i18n="loadingDocuments">Loading documents…</div></div></div>
     </section>
 
     <section class="panel">
-      <div class="panel-head"><h3>02 / Chat with your documents</h3><span class="sub">Semantic search + RAG</span></div>
+      <div class="panel-head"><h3 data-i18n="chatTitle">02 / Chat with your documents</h3><span class="sub" data-i18n="semanticSearch">Semantic search + RAG</span></div>
       <div class="chat-model-picker">
-        <label for="model-select">Ollama model</label>
-        <select id="model-select" aria-label="Select local Ollama model" disabled><option>Loading local models…</option></select>
-        <button class="btn secondary" id="refresh-models" type="button" aria-label="Refresh installed models" disabled>Refresh</button>
+        <label for="model-select" data-i18n="ollamaModel">Ollama model</label>
+        <select id="model-select" aria-label="Select local Ollama model" data-i18n-aria-label="selectLocalModel" disabled><option>Loading local models…</option></select>
+        <button class="btn secondary" id="refresh-models" type="button" aria-label="Refresh installed models" data-i18n-aria-label="refreshModels" disabled data-i18n="refresh">Refresh</button>
       </div>
       <div class="model-status" id="model-status" role="status" aria-live="polite"></div>
       <div class="chat-toolbar">
-        <select id="chat-history" aria-label="Previous conversations"></select>
-        <button class="btn secondary" id="new-chat" type="button">New chat</button>
-        <button class="btn secondary" id="delete-chat" type="button" aria-label="Delete conversation">Delete</button>
+        <select id="chat-history" aria-label="Previous conversations" data-i18n-aria-label="previousConversations"></select>
+        <button class="btn secondary" id="new-chat" type="button" data-i18n="newChat">New chat</button>
+        <button class="btn secondary" id="delete-chat" type="button" aria-label="Delete conversation" data-i18n-aria-label="deleteConversation" data-i18n="delete">Delete</button>
       </div>
-      <div class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+      <div class="chat-messages" id="chat-messages" role="log" aria-label="Chat messages" data-i18n-aria-label="chatMessages" aria-live="polite" aria-relevant="additions"></div>
       <div class="askbox">
-        <textarea id="question" dir="auto" lang="en" placeholder="Ask a question or follow up…&#10;&#10;Enter to send · Shift+Enter for a new line"></textarea>
-        <div class="ask-actions"><span class="sub">Answers are grounded in retrieved passages.</span><button class="btn" id="ask" type="button">Send ↗</button></div>
+        <textarea id="question" dir="auto" lang="en" placeholder="Ask a question or follow up…&#10;&#10;Enter to send · Shift+Enter for a new line" data-i18n-placeholder="questionPlaceholder"></textarea>
+        <div class="ask-actions"><span class="sub" data-i18n="groundedAnswers">Answers are grounded in retrieved passages.</span><button class="btn" id="ask" type="button" data-i18n="send">Send ↗</button></div>
       </div>
-      <div style="margin-top:25px;padding-top:18px;border-top:1px solid var(--line)"><div class="panel-head"><h3>How it works</h3><span class="sub">Your local pipeline</span></div>
+      <div style="margin-top:25px;padding-top:18px;border-top:1px solid var(--line)"><div class="panel-head"><h3 data-i18n="howItWorks">How it works</h3><span class="sub" data-i18n="localPipeline">Your local pipeline</span></div>
         <div style="display:grid;gap:12px">
-          <div style="display:flex;gap:12px"><b style="color:var(--accent2)">01</b><div><b style="font-size:13px">Extract & chunk</b><div class="sub">Text is extracted page-by-page and split into overlapping chunks.</div></div></div>
-          <div style="display:flex;gap:12px"><b style="color:var(--accent2)">02</b><div><b style="font-size:13px">Embed & store</b><div class="sub">BGE-M3 creates vectors; ChromaDB stores vectors, text and metadata.</div></div></div>
-          <div style="display:flex;gap:12px"><b style="color:var(--accent2)">03</b><div><b style="font-size:13px">Retrieve & answer</b><div class="sub">Relevant passages are sent to your selected Ollama model to generate a sourced answer.</div></div></div>
+          <div style="display:flex;gap:12px"><b style="color:var(--accent2)">01</b><div><b style="font-size:13px" data-i18n="extractChunk">Extract & chunk</b><div class="sub" data-i18n="extractDescription">Text is extracted page-by-page and split into overlapping chunks.</div></div></div>
+          <div style="display:flex;gap:12px"><b style="color:var(--accent2)">02</b><div><b style="font-size:13px" data-i18n="embedStore">Embed & store</b><div class="sub" data-i18n="embedDescription">BGE-M3 creates vectors; ChromaDB stores vectors, text and metadata.</div></div></div>
+          <div style="display:flex;gap:12px"><b style="color:var(--accent2)">03</b><div><b style="font-size:13px" data-i18n="retrieveAnswer">Retrieve & answer</b><div class="sub" data-i18n="retrieveDescription">Relevant passages are sent to your selected Ollama model to generate a sourced answer.</div></div></div>
         </div>
       </div>
     </section>
   </div>
-  <div class="footer">DocMind · Local-first document intelligence · Ollama + ChromaDB</div>
+  <div class="footer" data-i18n="footer">DocMind · Local-first document intelligence · Ollama + ChromaDB</div>
 </div>
 <div class="toast" id="toast"></div>
+<dialog class="confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-message"></p>
+  <div class="confirm-actions">
+    <button class="btn secondary" id="confirm-cancel" type="button" data-i18n="cancel">Cancel</button>
+    <button class="btn" id="confirm-ok" type="button" data-i18n="delete">Delete</button>
+  </div>
+</dialog>
 <script>
 const $=id=>document.getElementById(id);let selectedFile=null,pollTimer=null,conversations=[],activeConversationId=null,chatIsStreaming=false,availableModels=[],selectedModel='',modelsReady=false,modelsLoading=false;
+const translations={
+  en:{
+    localWorkspace:"Local knowledge workspace",heroTitle:"Your documents.",heroSubtitle:"Queryable intelligence.",heroDescription:"Upload PDFs, build a semantic knowledge base locally, and ask questions grounded in your own documents. Powered by ChromaDB, BGE-M3 and Ollama.",
+    addKnowledge:"01 / Add knowledge",pdfIngestion:"PDF ingestion",dropPdf:"Drop your PDF here",dropHint:"or click to browse · PDF only · up to configured limit",noFile:"No file selected",uploadIndex:"Upload & index ↗",processing:"Processing",preparing:"Preparing…",documents:"Documents",indexedChunks:"Indexed chunks",embeddings:"Embeddings",knowledgeBase:"Knowledge base",refresh:"Refresh",loadingDocuments:"Loading documents…",
+    chatTitle:"02 / Chat with your documents",semanticSearch:"Semantic search + RAG",ollamaModel:"Ollama model",selectLocalModel:"Select local Ollama model",refreshModels:"Refresh installed models",previousConversations:"Previous conversations",newChat:"New chat",deleteConversation:"Delete conversation",delete:"Delete",chatMessages:"Chat messages",questionPlaceholder:"Ask a question or follow up…\n\nEnter to send · Shift+Enter for a new line",groundedAnswers:"Answers are grounded in retrieved passages.",send:"Send ↗",howItWorks:"How it works",localPipeline:"Your local pipeline",extractChunk:"Extract & chunk",extractDescription:"Text is extracted page-by-page and split into overlapping chunks.",embedStore:"Embed & store",embedDescription:"BGE-M3 creates vectors; ChromaDB stores vectors, text and metadata.",retrieveAnswer:"Retrieve & answer",retrieveDescription:"Relevant passages are sent to your selected Ollama model to generate a sourced answer.",footer:"DocMind · Local-first document intelligence · Ollama + ChromaDB",
+    themeLight:"Light",themeDark:"Dark",switchToLight:"Switch to light mode",switchToDark:"Switch to dark mode",switchToPersian:"Switch to Persian",switchToEnglish:"Switch to English",themeSaveError:"Could not save theme preference: {error}",languageSaveError:"Could not save language preference: {error}",cancel:"Cancel",confirmDeleteTitle:"Confirm deletion",confirmDeleteDocument:"Delete this document and all its indexed chunks?",confirmDeleteChat:"Delete “{title}” and its messages?",
+    connecting:"Connecting to Ollama…",ollamaConnected:"Ollama connected",ollamaUnavailable:"Ollama unavailable",apiUnavailable:"API unavailable",modelsLoading:"Loading installed Ollama models…",loading:"Loading…",noModelsInstalled:"No local models installed",noModelsHint:"No local Ollama models found. Install a model, then refresh this list.",modelsUnavailable:"Models unavailable",modelsUnavailableHint:"{error} Use Refresh after Ollama is available.",selectedModel:"Selected: {model}",savedModelUnavailable:"Saved model “{saved}” is unavailable; using {model}.",
+    chatEmpty:"Ask a question about your documents to start chatting.",responseFailed:"The response failed.",thinking:"Thinking…",searchingDocuments:"Searching documents and preparing an answer…",fallbackThinking:"Thinking did not produce an answer; generating the final response.",writeQuestion:"Write a question first.",selectInstalledModel:"Select an installed Ollama model before sending.",requestFailed:"Request failed",requestError:"Request failed: {error}",streamUnavailable:"Streaming is unavailable in this browser.",streamEnded:"The answer stream ended unexpectedly.",errorPrefix:"Error: {error}",answerEmpty:"The model returned an empty answer.",onlyPdfError:"Only PDF files are accepted.",fileTooLarge:"File exceeds the {limit} MB upload limit.",emptyPdf:"The uploaded file is empty.",invalidPdfUpload:"The uploaded file is not a valid PDF.",noTextInPdf:"No selectable text was found. This PDF may be scanned; OCR is not enabled in this version.",emptyKnowledgeBase:"Your knowledge base is empty. Upload a PDF first.",noRelevantContext:"No relevant context was found.",invalidModel:"Model “{model}” is not installed locally. Refresh the model list and select an available model.",noModelsError:"No local Ollama models are installed. Install a model and refresh the list.",ollamaUnavailableError:"Ollama is unavailable: {error}",questionEmptyError:"Question cannot be empty.",documentNotFound:"Document not found.",jobNotFound:"Job not found.",retrievalError:"Retrieval failed: {error}",generationError:"Generation failed: {error}",invalidModelList:"Ollama returned an invalid model list.",networkError:"Could not connect to the server.",
+    invalidPdf:"Please choose a PDF file.",uploading:"Uploading…",uploadingPdf:"Uploading PDF…",uploadReceived:"Upload received. Indexing started.",uploadIndexError:"Upload failed: {error}",pdfIndexed:"PDF successfully indexed.",ingestionFailed:"Ingestion failed: {error}",noDocuments:"No PDFs indexed yet. Add your first document above.",remove:"Remove",chunks:"chunks",page:"page",documentRemoved:"Document removed from the knowledge base.",ollamaConnectionHint:"Ollama is not reachable. Start Ollama and check its model names.",
+    historyInvalid:"Saved chat history has an invalid format.",historyPartial:"Some saved conversations could not be loaded.",historyLoadError:"Could not load chat history: {error}",historySaveError:"Could not save chat history: {error}",modelLoadError:"Could not load selected Ollama model: {error}",modelSaveError:"Could not save selected model: {error}",modelSelectionLoadError:"Could not load saved model selection: {error}",localStorageSaveError:"Could not save selected model: {error}",
+    jobQueued:"Upload received; waiting for indexing.",jobExtracting:"Extracting text from PDF…",jobIndexing:"Indexing document chunks…",jobIndexed:"Indexed {done} / {total} chunks",jobCompleted:"PDF indexed successfully.",jobFailed:"Processing failed",jobResuming:"Resuming: {done} already indexed, {pending} remaining.",upload:"Upload & index ↗",newChatStatus:"New chat",writeQuestionFirst:"Write a question first.",deleteDocumentTitle:"Delete document",deleteChatTitle:"Delete conversation",uploadSuccess:"Upload received. Indexing started."
+  },
+  fa:{
+    localWorkspace:"فضای دانش محلی",heroTitle:"اسناد شما.",heroSubtitle:"هوشمندیِ قابل پرس‌وجو.",heroDescription:"فایل‌های PDF را بارگذاری کنید، پایگاه دانش معنایی محلی بسازید و پرسش‌هایی درباره اسناد خود بپرسید. با ChromaDB، BGE-M3 و Ollama.",
+    addKnowledge:"۰۱ / افزودن دانش",pdfIngestion:"پردازش PDF",dropPdf:"فایل PDF را اینجا رها کنید",dropHint:"یا برای انتخاب کلیک کنید · فقط PDF · تا سقف تعیین‌شده",noFile:"فایلی انتخاب نشده",uploadIndex:"بارگذاری و نمایه‌سازی ↗",processing:"در حال پردازش",preparing:"در حال آماده‌سازی…",documents:"اسناد",indexedChunks:"بخش‌های نمایه‌شده",embeddings:"بردارهای معنایی",knowledgeBase:"پایگاه دانش",refresh:"تازه‌سازی",loadingDocuments:"در حال بارگذاری اسناد…",
+    chatTitle:"۰۲ / گفت‌وگو با اسناد",semanticSearch:"جست‌وجوی معنایی + RAG",ollamaModel:"مدل Ollama",selectLocalModel:"انتخاب مدل محلی Ollama",refreshModels:"تازه‌سازی مدل‌های نصب‌شده",previousConversations:"گفت‌وگوهای قبلی",newChat:"گفت‌وگوی جدید",deleteConversation:"حذف گفت‌وگو",delete:"حذف",chatMessages:"پیام‌های گفت‌وگو",questionPlaceholder:"پرسش خود را بنویسید یا ادامه دهید…\n\nEnter برای ارسال · Shift+Enter برای خط جدید",groundedAnswers:"پاسخ‌ها بر پایه بخش‌های بازیابی‌شده هستند.",send:"ارسال ↗",howItWorks:"روش کار",localPipeline:"خط پردازش محلی شما",extractChunk:"استخراج و بخش‌بندی",extractDescription:"متن صفحه‌به‌صفحه استخراج و به بخش‌های هم‌پوشان تقسیم می‌شود.",embedStore:"بردارسازی و ذخیره",embedDescription:"BGE-M3 بردارها را می‌سازد؛ ChromaDB بردارها، متن و فراداده را ذخیره می‌کند.",retrieveAnswer:"بازیابی و پاسخ",retrieveDescription:"بخش‌های مرتبط برای تولید پاسخ مستند به مدل انتخاب‌شده Ollama فرستاده می‌شوند.",footer:"DocMind · هوشمندی اسناد با پردازش محلی · Ollama + ChromaDB",
+    themeLight:"روشن",themeDark:"تاریک",switchToLight:"تغییر به حالت روشن",switchToDark:"تغییر به حالت تاریک",switchToPersian:"تغییر به فارسی",switchToEnglish:"تغییر به انگلیسی",themeSaveError:"ذخیرهٔ ترجیح پوسته ناموفق بود: {error}",languageSaveError:"ذخیرهٔ ترجیح زبان ناموفق بود: {error}",cancel:"انصراف",confirmDeleteTitle:"تأیید حذف",confirmDeleteDocument:"این سند و تمام بخش‌های نمایه‌شدهٔ آن حذف شود؟",confirmDeleteChat:"گفت‌وگوی «{title}» و پیام‌های آن حذف شود؟",
+    connecting:"در حال اتصال به Ollama…",ollamaConnected:"Ollama متصل است",ollamaUnavailable:"Ollama در دسترس نیست",apiUnavailable:"رابط برنامه در دسترس نیست",modelsLoading:"در حال بارگذاری مدل‌های نصب‌شده Ollama…",loading:"در حال بارگذاری…",noModelsInstalled:"مدل محلی نصب نشده است",noModelsHint:"مدل محلی Ollama پیدا نشد. مدلی نصب کنید و فهرست را تازه‌سازی کنید.",modelsUnavailable:"مدل‌ها در دسترس نیستند",modelsUnavailableHint:"{error} پس از در دسترس قرار گرفتن Ollama، فهرست را تازه‌سازی کنید.",selectedModel:"مدل انتخاب‌شده: {model}",savedModelUnavailable:"مدل ذخیره‌شده «{saved}» در دسترس نیست؛ از {model} استفاده می‌شود.",
+    chatEmpty:"برای آغاز گفت‌وگو، پرسشی درباره اسناد خود بپرسید.",responseFailed:"پاسخ ناموفق بود.",thinking:"در حال فکر…",searchingDocuments:"در حال جست‌وجوی اسناد و آماده‌سازی پاسخ…",fallbackThinking:"مرحلهٔ فکر پاسخ تولید نکرد؛ پاسخ نهایی در حال آماده‌سازی است.",writeQuestion:"ابتدا پرسش خود را بنویسید.",selectInstalledModel:"پیش از ارسال، یک مدل نصب‌شده Ollama انتخاب کنید.",requestFailed:"درخواست ناموفق بود",requestError:"درخواست ناموفق بود: {error}",streamUnavailable:"پخش پاسخ در این مرورگر در دسترس نیست.",streamEnded:"جریان پاسخ به‌طور غیرمنتظره پایان یافت.",errorPrefix:"خطا: {error}",answerEmpty:"مدل پس از تلاش دوباره پاسخ خالی برگرداند.",onlyPdfError:"فقط فایل‌های PDF پذیرفته می‌شوند.",fileTooLarge:"حجم فایل از سقف {limit} مگابایت بیشتر است.",emptyPdf:"فایل بارگذاری‌شده خالی است.",invalidPdfUpload:"فایل بارگذاری‌شده PDF معتبر نیست.",noTextInPdf:"متن قابل‌انتخابی در PDF پیدا نشد. ممکن است سند اسکن‌شده باشد؛ OCR در این نسخه فعال نیست.",emptyKnowledgeBase:"پایگاه دانش خالی است. ابتدا یک PDF بارگذاری کنید.",noRelevantContext:"بخش مرتبطی پیدا نشد.",invalidModel:"مدل «{model}» به‌صورت محلی نصب نیست. فهرست را تازه‌سازی و یک مدل موجود انتخاب کنید.",noModelsError:"هیچ مدل محلی Ollama نصب نشده است. مدلی نصب و فهرست را تازه‌سازی کنید.",ollamaUnavailableError:"Ollama در دسترس نیست: {error}",questionEmptyError:"پرسش نمی‌تواند خالی باشد.",documentNotFound:"سند پیدا نشد.",jobNotFound:"کار پردازش پیدا نشد.",retrievalError:"بازیابی ناموفق بود: {error}",generationError:"تولید پاسخ ناموفق بود: {error}",invalidModelList:"Ollama فهرست مدل نامعتبری برگرداند.",networkError:"اتصال به سرور ممکن نشد.",
+    invalidPdf:"لطفاً یک فایل PDF انتخاب کنید.",uploading:"در حال بارگذاری…",uploadingPdf:"در حال بارگذاری PDF…",uploadReceived:"فایل دریافت شد؛ نمایه‌سازی آغاز شد.",uploadIndexError:"بارگذاری ناموفق بود: {error}",pdfIndexed:"PDF با موفقیت نمایه‌سازی شد.",ingestionFailed:"پردازش ناموفق بود: {error}",noDocuments:"هنوز PDFی نمایه نشده است. نخستین سند را از بالا اضافه کنید.",remove:"حذف",chunks:"بخش",page:"صفحه",documentRemoved:"سند از پایگاه دانش حذف شد.",ollamaConnectionHint:"به Ollama دسترسی نیست. آن را اجرا کنید و نام مدل‌ها را بررسی کنید.",
+    historyInvalid:"قالب تاریخچهٔ ذخیره‌شدهٔ گفت‌وگو نامعتبر است.",historyPartial:"برخی از گفت‌وگوهای ذخیره‌شده بارگذاری نشدند.",historyLoadError:"بارگذاری تاریخچهٔ گفت‌وگو ناموفق بود: {error}",historySaveError:"ذخیرهٔ تاریخچهٔ گفت‌وگو ناموفق بود: {error}",modelLoadError:"بارگذاری مدل انتخاب‌شدهٔ Ollama ناموفق بود: {error}",modelSaveError:"ذخیرهٔ مدل انتخاب‌شده ناموفق بود: {error}",modelSelectionLoadError:"خواندن مدل ذخیره‌شده ناموفق بود: {error}",localStorageSaveError:"ذخیرهٔ مدل انتخاب‌شده ناموفق بود: {error}",themeSaveError:"ذخیرهٔ ترجیح پوسته ناموفق بود: {error}",languageSaveError:"ذخیرهٔ ترجیح زبان ناموفق بود: {error}",
+    jobQueued:"فایل دریافت شد؛ در صف پردازش قرار گرفت.",jobExtracting:"در حال استخراج متن PDF…",jobIndexing:"در حال نمایه‌سازی بخش‌های سند…",jobIndexed:"{done} از {total} بخش نمایه شد",jobCompleted:"PDF با موفقیت نمایه‌سازی شد.",jobFailed:"پردازش ناموفق بود",jobResuming:"ادامهٔ پردازش: {done} بخش آماده است، {pending} بخش باقی مانده.",upload:"بارگذاری و نمایه‌سازی ↗",newChatStatus:"گفت‌وگوی جدید",writeQuestionFirst:"ابتدا پرسش خود را بنویسید.",deleteDocumentTitle:"حذف سند",deleteChatTitle:"حذف گفت‌وگو",uploadSuccess:"فایل دریافت شد؛ نمایه‌سازی آغاز شد."
+  }
+};
+let currentLanguage=document.documentElement.lang==='fa'?'fa':'en';
+let currentTheme=document.documentElement.dataset.theme==='light'?'light':'dark';
+let healthState='connecting',modelState='loading',modelLoadError='',savedUnavailableModel='',documentsCache=null,activeToastKey=null,activeToastValues={},uploadActive=false,latestJob=null,activeAssistantMessage=null,activeAssistantView=null;
 const arabicScript=/[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/u;
 const CHAT_STORAGE_KEY='docmind.conversations.v1';
 const MODEL_STORAGE_KEY='docmind.selectedModel.v1';
+const THEME_STORAGE_KEY='docmind.theme.v1';
+const LANGUAGE_STORAGE_KEY='docmind.language.v1';
+function t(key,values={}){return(translations[currentLanguage][key]||translations.en[key]||key).replace(/\{(\w+)\}/gu,(_,name)=>values[name]??'')}
+function localizedValues(values){return typeof values.error==='string'?{...values,error:translateError(values.error)}:values}
+function toast(key,values={}){activeToastKey=key;activeToastValues=values;$('toast').textContent=t(key,localizedValues(values));$('toast').style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>{$('toast').style.display='none';activeToastKey=null},3600)}
+function renderHealth(){const health=$('health');health.querySelector('.dot').classList.toggle('ok',healthState==='connected');$('health-text').textContent=t(healthState==='connecting'?'connecting':healthState==='connected'?'ollamaConnected':healthState==='unavailable'?'ollamaUnavailable':'apiUnavailable')}
+function renderModelStatus(){const status=$('model-status'),select=$('model-select');status.classList.toggle('error',modelState==='empty'||modelState==='error');if(modelState==='loading'){status.textContent=t('modelsLoading');select.replaceChildren(new Option(t('loading'),''));return}if(modelState==='empty'){status.textContent=t('noModelsHint');select.replaceChildren(new Option(t('noModelsInstalled'),''));return}if(modelState==='error'){status.textContent=t('modelsUnavailableHint',{error:translateError(modelLoadError)});select.replaceChildren(new Option(t('modelsUnavailable'),''));return}status.textContent=savedUnavailableModel?t('savedModelUnavailable',{saved:savedUnavailableModel,model:selectedModel}):t('selectedModel',{model:selectedModel})}
+function updatePreferenceControls(){const themeButton=$('theme-toggle'),languageButton=$('language-toggle'),targetTheme=currentTheme==='dark'?'light':'dark';$('theme-icon').textContent=targetTheme==='light'?'☀':'☾';$('theme-label').textContent=t(targetTheme==='light'?'themeLight':'themeDark');themeButton.setAttribute('aria-label',t(targetTheme==='light'?'switchToLight':'switchToDark'));languageButton.textContent=currentLanguage==='en'?'FA':'EN';languageButton.setAttribute('aria-label',t(currentLanguage==='en'?'switchToPersian':'switchToEnglish'))}
+function applyLanguage(){document.documentElement.lang=currentLanguage;document.documentElement.dir=currentLanguage==='fa'?'rtl':'ltr';document.querySelectorAll('[data-i18n]').forEach(element=>{element.textContent=t(element.dataset.i18n)});document.querySelectorAll('[data-i18n-placeholder]').forEach(element=>{element.placeholder=t(element.dataset.i18nPlaceholder)});document.querySelectorAll('[data-i18n-aria-label]').forEach(element=>{element.setAttribute('aria-label',t(element.dataset.i18nAriaLabel))});$('question').lang=currentLanguage;updatePreferenceControls();renderHealth();renderModelStatus();if(conversations.length){renderConversation();if(chatIsStreaming&&activeAssistantMessage){activeAssistantView=createMessageView(activeAssistantMessage);$('chat-messages').append(activeAssistantView.row);$('chat-messages').scrollTop=$('chat-messages').scrollHeight}}if(documentsCache)renderDocuments(documentsCache);if(uploadActive)$('upload').textContent=t('uploading');if(latestJob)renderJob(latestJob);if(activeToastKey)$('toast').textContent=t(activeToastKey,localizedValues(activeToastValues));if($('confirm-dialog').open)updateConfirmLanguage()}
+function setTheme(theme){currentTheme=theme;document.documentElement.dataset.theme=theme;try{localStorage.setItem(THEME_STORAGE_KEY,theme)}catch(error){console.error('Could not save theme preference:',error);toast('themeSaveError',{error:error.message})}updatePreferenceControls()}
+function setLanguage(language){currentLanguage=language;try{localStorage.setItem(LANGUAGE_STORAGE_KEY,language)}catch(error){console.error('Could not save language preference:',error);toast('languageSaveError',{error:error.message})}applyLanguage()}
+function translateError(message){const exact={"Only PDF files are accepted.":"onlyPdfError","The uploaded file is empty.":"emptyPdf","The uploaded file is not a valid PDF.":"invalidPdfUpload","No selectable text was found. This PDF may be scanned; OCR is not enabled in this version.":"noTextInPdf","Your knowledge base is empty. Upload a PDF first.":"emptyKnowledgeBase","No relevant context was found.":"noRelevantContext","No local Ollama models are installed. Install a model and refresh the list.":"noModelsError","Question cannot be empty.":"questionEmptyError","Document not found.":"documentNotFound","Job not found.":"jobNotFound","The model returned an empty answer after retrying without thinking.":"answerEmpty","Ollama returned an invalid model list.":"invalidModelList"};if(exact[message])return t(exact[message]);let match=message.match(/^File exceeds the (\d+) MB upload limit\.$/);if(match)return t('fileTooLarge',{limit:match[1]});match=message.match(/^Model ['“](.+?)['”] is not installed locally\..*$/);if(match)return t('invalidModel',{model:match[1]});match=message.match(/^Ollama is unavailable: (.*)$/);if(match)return t('ollamaUnavailableError',{error:match[1]});match=message.match(/^(Retrieval|Generation) failed: (.*)$/);if(match)return t(match[1]==='Retrieval'?'retrievalError':'generationError',{error:match[2]});if(message==='Failed to fetch'||message==='NetworkError when attempting to fetch resource.')return t('networkError');return message}
+function translateServerMessage(message){if(message==='Thinking did not produce an answer; generating the final response.')return t('fallbackThinking');if(message==='Extracting text from PDF…')return t('jobExtracting');if(message==='PDF indexed successfully.')return t('jobCompleted');const resume=message.match(/^Resuming: (\d+) already indexed, (\d+) remaining\.$/);if(resume)return t('jobResuming',{done:resume[1],pending:resume[2]});const indexed=message.match(/^Indexed (\d+) \/ (\d+) chunks$/);if(indexed)return t('jobIndexed',{done:indexed[1],total:indexed[2]});return translateError(message)}
+function localizeJobMessage(message){return translateServerMessage(message)}
+function localizeJobStatus(status){const keys={queued:'jobQueued',extracting:'jobExtracting',indexing:'jobIndexing',completed:'jobCompleted',failed:'jobFailed'};return t(keys[status]||'processing')}
 function updateTextLanguage(element,text=element.value??element.textContent??''){element.lang=arabicScript.test(text)?'fa':'en'}
-function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',3600)}
+let confirmContext=null;
+function updateConfirmLanguage(){if(!confirmContext)return;$('confirm-title').textContent=t(confirmContext.titleKey);$('confirm-message').textContent=t(confirmContext.messageKey,confirmContext.values)}
+function showConfirm(messageKey,values={},titleKey='confirmDeleteTitle'){return new Promise(resolve=>{const dialog=$('confirm-dialog');confirmContext={messageKey,values,titleKey};updateConfirmLanguage();let settled=false;const finish=result=>{if(settled)return;settled=true;confirmContext=null;dialog.close();resolve(result)};$('confirm-cancel').onclick=()=>finish(false);$('confirm-ok').onclick=()=>finish(true);dialog.addEventListener('cancel',event=>{event.preventDefault();finish(false)},{once:true});dialog.showModal()})}
 function isValidConversation(value){return value&&typeof value.id==='string'&&typeof value.title==='string'&&Array.isArray(value.messages)&&value.messages.every(message=>message&&['user','assistant'].includes(message.role)&&typeof message.content==='string')}
-function loadConversations(){try{const saved=localStorage.getItem(CHAT_STORAGE_KEY);if(!saved)return[];const parsed=JSON.parse(saved);if(!Array.isArray(parsed))throw new Error('Saved chat history has an invalid format.');const valid=parsed.filter(isValidConversation);if(valid.length!==parsed.length)toast('Some saved conversations could not be loaded.');return valid}catch(e){console.error('Could not load chat history:',e);toast(`Could not load chat history: ${e.message}`);return[]}}
-function saveConversations(){try{localStorage.setItem(CHAT_STORAGE_KEY,JSON.stringify(conversations.filter(conversation=>conversation.messages.length)))}catch(e){console.error('Could not save chat history:',e);toast(`Could not save chat history: ${e.message}`)}}
-function readSelectedModel(){try{return localStorage.getItem(MODEL_STORAGE_KEY)||''}catch(e){console.error('Could not load selected Ollama model:',e);toast(`Could not load saved model selection: ${e.message}`);return''}}
-function saveSelectedModel(model){try{localStorage.setItem(MODEL_STORAGE_KEY,model)}catch(e){console.error('Could not save selected Ollama model:',e);toast(`Could not save selected model: ${e.message}`)}}
+function loadConversations(){try{const saved=localStorage.getItem(CHAT_STORAGE_KEY);if(!saved)return[];const parsed=JSON.parse(saved);if(!Array.isArray(parsed))throw new Error(t('historyInvalid'));const valid=parsed.filter(isValidConversation);if(valid.length!==parsed.length)toast('historyPartial');return valid}catch(e){console.error('Could not load chat history:',e);toast('historyLoadError',{error:e.message});return[]}}
+function saveConversations(){try{localStorage.setItem(CHAT_STORAGE_KEY,JSON.stringify(conversations.filter(conversation=>conversation.messages.length)))}catch(e){console.error('Could not save chat history:',e);toast('historySaveError',{error:e.message})}}
+function readSelectedModel(){try{return localStorage.getItem(MODEL_STORAGE_KEY)||''}catch(e){console.error('Could not load selected Ollama model:',e);toast('modelSelectionLoadError',{error:e.message});return''}}
+function saveSelectedModel(model){try{localStorage.setItem(MODEL_STORAGE_KEY,model)}catch(e){console.error('Could not save selected Ollama model:',e);toast('modelSaveError',{error:e.message})}}
 function createConversation(){const now=new Date().toISOString(),id=globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`;return{id,title:'New chat',messages:[],createdAt:now,updatedAt:now}}
 function currentConversation(){return conversations.find(conversation=>conversation.id===activeConversationId)}
-function renderConversationList(){const select=$('chat-history');select.replaceChildren();for(const conversation of conversations){const option=document.createElement('option');option.value=conversation.id;option.textContent=conversation.title;option.dir='auto';updateTextLanguage(option,conversation.title);select.append(option)}select.value=activeConversationId||'';$('delete-chat').disabled=!activeConversationId}
-function createMessageView(message){const row=document.createElement('div');row.className=`chat-message ${message.role}`;row.dir='ltr';const bubble=document.createElement('div');bubble.className='chat-bubble';const content=document.createElement('div');content.className='chat-content';content.dir='auto';content.textContent=message.content;updateTextLanguage(content,message.content);bubble.append(content);let status=null;if(message.status==='streaming'||message.status==='error'){status=document.createElement('div');status.className=`chat-status${message.status==='error'?' error':''}`;status.textContent=message.statusMessage||(message.status==='error'?'The response failed.':'Thinking…');bubble.append(status)}if(message.role==='assistant'&&message.sources?.length){const sourceList=document.createElement('div');sourceList.className='chat-sources';for(const source of message.sources){const chip=document.createElement('span');chip.className='chat-source';chip.dir='auto';chip.textContent=`▤ ${source.filename} · page ${source.page}`;updateTextLanguage(chip,chip.textContent);sourceList.append(chip)}bubble.append(sourceList)}row.append(bubble);return{row,bubble,content,status}}
-function renderConversation(){const container=$('chat-messages');container.replaceChildren();const conversation=currentConversation();if(!conversation||!conversation.messages.length){const empty=document.createElement('div');empty.className='chat-empty';empty.textContent='Ask a question about your documents to start chatting.';container.append(empty)}else for(const message of conversation.messages)container.append(createMessageView(message).row);container.scrollTop=container.scrollHeight;renderConversationList()}
+function renderConversationList(){const select=$('chat-history');select.replaceChildren();for(const conversation of conversations){const option=document.createElement('option');option.value=conversation.id;option.textContent=conversation.title==='New chat'?t('newChat'):conversation.title;option.dir='auto';updateTextLanguage(option,option.textContent);select.append(option)}select.value=activeConversationId||'';$('delete-chat').disabled=!activeConversationId}
+function createMessageView(message){const row=document.createElement('div');row.className=`chat-message ${message.role}`;row.dir='ltr';const bubble=document.createElement('div');bubble.className='chat-bubble';const content=document.createElement('div');content.className='chat-content';content.dir='auto';content.textContent=message.content;updateTextLanguage(content,message.content);bubble.append(content);let status=null;if(message.status==='streaming'||message.status==='error'){status=document.createElement('div');status.className=`chat-status${message.status==='error'?' error':''}`;const error=(message.error||message.statusMessage||'').replace(/^Error: /,'');status.textContent=message.status==='error'?t('errorPrefix',localizedValues({error:error||t('responseFailed')})):message.statusMessageKey?t(message.statusMessageKey):translateServerMessage(message.statusMessage||t('thinking'));bubble.append(status)}if(message.role==='assistant'&&message.sources?.length){const sourceList=document.createElement('div');sourceList.className='chat-sources';for(const source of message.sources){const chip=document.createElement('span');chip.className='chat-source';chip.dir='auto';chip.textContent=`▤ ${source.filename} · ${t('page')} ${new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(source.page)}`;updateTextLanguage(chip,chip.textContent);sourceList.append(chip)}bubble.append(sourceList)}row.append(bubble);return{row,bubble,content,status}}
+function renderConversation(){const container=$('chat-messages');container.replaceChildren();const conversation=currentConversation();if(!conversation||!conversation.messages.length){const empty=document.createElement('div');empty.className='chat-empty';empty.textContent=t('chatEmpty');container.append(empty)}else for(const message of conversation.messages)container.append(createMessageView(message).row);container.scrollTop=container.scrollHeight;renderConversationList()}
 function persistConversation(conversation){conversation.updatedAt=new Date().toISOString();conversations.sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));saveConversations();renderConversationList()}
 function titleFromQuestion(question){const title=question.replace(/\s+/gu,' ').trim(),characters=Array.from(title);return characters.length>48?`${characters.slice(0,47).join('')}…`:title}
 function updateChatControls(){const disabled=chatIsStreaming;$('chat-history').disabled=disabled;$('new-chat').disabled=disabled;$('delete-chat').disabled=disabled||!activeConversationId;$('question').disabled=disabled;$('ask').disabled=disabled||!modelsReady||!selectedModel;$('model-select').disabled=disabled||!modelsReady;$('refresh-models').disabled=disabled||modelsLoading}
-function setFile(f){if(!f)return;if(!f.name.toLowerCase().endsWith('.pdf')){toast('Please choose a PDF file.');return}selectedFile=f;$('filename').textContent=`${f.name} · ${(f.size/1024/1024).toFixed(1)} MB`;$('filename').classList.add('selected');$('upload').disabled=false}
+function setFile(f){if(!f)return;if(!f.name.toLowerCase().endsWith('.pdf')){toast('invalidPdf');return}selectedFile=f;$('filename').textContent=`${f.name} · ${(f.size/1024/1024).toFixed(1)} MB`;$('filename').classList.add('selected');$('filename').lang=arabicScript.test(f.name)?'fa':'en';$('upload').disabled=false}
 $('file').addEventListener('change',e=>setFile(e.target.files[0]));
 const drop=$('drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');setFile(e.dataTransfer.files[0])});
 async function api(url,opts={}){const r=await fetch(url,opts);let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.detail||`Request failed (${r.status})`);return data}
-async function loadModels(){if(chatIsStreaming||modelsLoading)return;modelsLoading=true;modelsReady=false;updateChatControls();const select=$('model-select'),status=$('model-status');status.classList.remove('error');status.textContent='Loading installed Ollama models…';select.replaceChildren();const loading=document.createElement('option');loading.textContent='Loading…';select.append(loading);try{const result=await api('/api/models');if(!Array.isArray(result.models))throw new Error('Ollama returned an invalid model list.');availableModels=[...new Set(result.models.filter(model=>typeof model==='string'&&model))];select.replaceChildren();if(!availableModels.length){selectedModel='';const empty=document.createElement('option');empty.textContent='No local models installed';select.append(empty);status.classList.add('error');status.textContent='No local Ollama models found. Install a model, then refresh this list.';return}const savedModel=readSelectedModel(),preferred=savedModel||result.default_model;selectedModel=availableModels.includes(preferred)?preferred:(availableModels.includes(result.default_model)?result.default_model:availableModels[0]);for(const model of availableModels){const option=document.createElement('option');option.value=model;option.textContent=model;select.append(option)}select.value=selectedModel;saveSelectedModel(selectedModel);status.textContent=savedModel&&!availableModels.includes(savedModel)?`Saved model “${savedModel}” is unavailable; using ${selectedModel}.`:`Selected: ${selectedModel}`}catch(e){availableModels=[];selectedModel='';select.replaceChildren();const unavailable=document.createElement('option');unavailable.textContent='Models unavailable';select.append(unavailable);status.classList.add('error');status.textContent=`${e.message} Use Refresh after Ollama is available.`}finally{modelsLoading=false;modelsReady=availableModels.length>0;updateChatControls()}}
+async function loadModels(){if(chatIsStreaming||modelsLoading)return;modelsLoading=true;modelsReady=false;modelState='loading';updateChatControls();renderModelStatus();try{const result=await api('/api/models');if(!Array.isArray(result.models))throw new Error('Ollama returned an invalid model list.');availableModels=[...new Set(result.models.filter(model=>typeof model==='string'&&model))];if(!availableModels.length){selectedModel='';savedUnavailableModel='';modelState='empty';return}const savedModel=readSelectedModel(),preferred=savedModel||result.default_model;selectedModel=availableModels.includes(preferred)?preferred:(availableModels.includes(result.default_model)?result.default_model:availableModels[0]);savedUnavailableModel=savedModel&&!availableModels.includes(savedModel)?savedModel:'';const select=$('model-select');select.replaceChildren();for(const model of availableModels){const option=document.createElement('option');option.value=model;option.textContent=model;option.dir='ltr';select.append(option)}select.value=selectedModel;saveSelectedModel(selectedModel);modelState='selected'}catch(e){availableModels=[];selectedModel='';modelLoadError=e.message;modelState='error'}finally{modelsLoading=false;modelsReady=availableModels.length>0;renderModelStatus();updateChatControls()}}
 $('question').addEventListener('input',()=>updateTextLanguage($('question')));
-async function refreshDocs(){try{const d=await api('/api/documents');$('doccount').textContent=d.documents.length;$('chunkcount').textContent=d.total_chunks;$('documents').innerHTML=d.documents.length?d.documents.map(x=>`<div class="doc"><div><div class="docname">▤ ${esc(x.filename)}</div><div class="docmeta">${x.chunks.toLocaleString()} chunks · ${x.file_hash.slice(0,12)}…</div></div><button class="delete" data-hash="${x.file_hash}">Remove</button></div>`).join(''):'<div class="empty">No PDFs indexed yet. Add your first document above.</div>';document.querySelectorAll('.delete').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this document and all its indexed chunks?'))return;try{await api('/api/documents/'+b.dataset.hash,{method:'DELETE'});toast('Document removed from the knowledge base.');refreshDocs()}catch(e){toast(e.message)}})}catch(e){toast(e.message)}}
+function renderDocuments(data){const docs=data.documents;$('doccount').textContent=new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(docs.length);$('chunkcount').textContent=new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(data.total_chunks);$('documents').innerHTML=docs.length?docs.map(x=>`<div class="doc"><div><div class="docname" dir="auto">▤ ${esc(x.filename)}</div><div class="docmeta" dir="auto">${new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(x.chunks)} ${t('chunks')} · ${x.file_hash.slice(0,12)}…</div></div><button class="delete" data-hash="${x.file_hash}">${t('remove')}</button></div>`).join(''):`<div class="empty">${t('noDocuments')}</div>`;document.querySelectorAll('.delete').forEach(button=>button.onclick=async()=>{if(!await showConfirm('confirmDeleteDocument',{},'deleteDocumentTitle'))return;try{await api('/api/documents/'+button.dataset.hash,{method:'DELETE'});toast('documentRemoved');await refreshDocs()}catch(error){toast('requestError',{error:error.message})}})}
+async function refreshDocs(){try{documentsCache=await api('/api/documents');renderDocuments(documentsCache)}catch(error){toast('requestError',{error:error.message})}}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function health(){try{const h=await api('/api/health');$('health').innerHTML=`<i class="dot ${h.ollama_connected?'ok':''}"></i>${h.ollama_connected?'Ollama connected':'Ollama unavailable'}`;$('modelname').textContent=h.embedding_model;if(!h.ollama_connected)toast('Ollama is not reachable. Start Ollama and check its model names.')}catch(e){$('health').textContent='API unavailable'}}
-$('upload').onclick=async()=>{if(!selectedFile)return;const b=$('upload');b.disabled=true;b.textContent='Uploading…';$('job').style.display='block';$('jobmsg').textContent='Uploading PDF…';$('jobtitle').textContent=selectedFile.name;const fd=new FormData();fd.append('file',selectedFile);try{const j=await api('/api/upload',{method:'POST',body:fd});toast('Upload received. Indexing started.');pollJob(j.job_id)}catch(e){toast(e.message);$('jobmsg').textContent=e.message;b.disabled=false}finally{b.textContent='Upload & index ↗'}};
-async function pollJob(id){clearInterval(pollTimer);const poll=async()=>{try{const j=await api('/api/jobs/'+id);const pct=j.total?Math.round(j.completed/j.total*100):0;$('percent').textContent=pct+'%';$('progress').style.width=pct+'%';$('jobmsg').textContent=j.message;$('jobtitle').textContent=j.status.toUpperCase();if(j.status==='completed'||j.status==='failed'){clearInterval(pollTimer);$('upload').disabled=!selectedFile;if(j.status==='completed'){toast('PDF successfully indexed.');selectedFile=null;$('filename').textContent='No file selected';$('filename').classList.remove('selected');$('upload').disabled=true;refreshDocs()}else toast('Ingestion failed: '+j.message)}}catch(e){clearInterval(pollTimer);toast(e.message)}};await poll();pollTimer=setInterval(poll,1300)}
+async function health(){try{const h=await api('/api/health'),previous=healthState;healthState=h.ollama_connected?'connected':'unavailable';$('modelname').textContent=h.embedding_model;renderHealth();if(!h.ollama_connected&&previous!=='unavailable')toast('ollamaConnectionHint')}catch(error){healthState='apiUnavailable';renderHealth()}}
+function renderJob(job){const percent=job.total?Math.round(job.completed/job.total*100):0;$('percent').textContent=`${new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(percent)}%`;$('progress').style.width=`${percent}%`;$('jobtitle').textContent=localizeJobStatus(job.status);$('jobmsg').textContent=localizeJobMessage(job.message)}
+$('upload').onclick=async()=>{if(!selectedFile)return;const button=$('upload');latestJob=null;uploadActive=true;button.disabled=true;button.textContent=t('uploading');$('job').style.display='block';$('jobmsg').textContent=t('uploadingPdf');$('jobtitle').textContent=selectedFile.name;const form=new FormData();form.append('file',selectedFile);try{const job=await api('/api/upload',{method:'POST',body:form});toast('uploadReceived');pollJob(job.job_id)}catch(error){toast('requestError',{error:error.message});$('jobmsg').textContent=t('requestError',{error:error.message});button.disabled=false}finally{uploadActive=false;button.textContent=t('uploadIndex')}};
+async function pollJob(id){clearInterval(pollTimer);const poll=async()=>{try{latestJob=await api('/api/jobs/'+id);renderJob(latestJob);if(latestJob.status==='completed'||latestJob.status==='failed'){clearInterval(pollTimer);$('upload').disabled=!selectedFile;if(latestJob.status==='completed'){toast('pdfIndexed');selectedFile=null;$('filename').textContent=t('noFile');$('filename').classList.remove('selected');$('upload').disabled=true;refreshDocs()}else toast('ingestionFailed',{error:latestJob.message})}}catch(error){clearInterval(pollTimer);toast('requestError',{error:error.message})}};await poll();if(latestJob&&latestJob.status!=='completed'&&latestJob.status!=='failed')pollTimer=setInterval(poll,1300)}
 function beginConversation(){const conversation=createConversation();conversations.unshift(conversation);activeConversationId=conversation.id;saveConversations();renderConversation();$('question').value='';updateTextLanguage($('question'))}
-function deleteConversation(){const conversation=currentConversation();if(!conversation)return;if(!confirm(`Delete "${conversation.title}" and its messages?`))return;conversations=conversations.filter(item=>item.id!==conversation.id);if(!conversations.length)conversations.push(createConversation());activeConversationId=conversations[0].id;saveConversations();renderConversation()}
-function renderSources(bubble,sources){bubble.querySelector('.chat-sources')?.remove();if(!sources.length)return;const sourceList=document.createElement('div');sourceList.className='chat-sources';for(const source of sources){const chip=document.createElement('span');chip.className='chat-source';chip.dir='auto';chip.textContent=`▤ ${source.filename} · page ${source.page}`;updateTextLanguage(chip,chip.textContent);sourceList.append(chip)}bubble.append(sourceList)}
+async function deleteConversation(){const conversation=currentConversation();if(!conversation)return;if(!await showConfirm('confirmDeleteChat',{title:conversation.title},'deleteChatTitle'))return;conversations=conversations.filter(item=>item.id!==conversation.id);if(!conversations.length)conversations.push(createConversation());activeConversationId=conversations[0].id;saveConversations();renderConversation()}
+function renderSources(bubble,sources){bubble.querySelector('.chat-sources')?.remove();if(!sources.length)return;const sourceList=document.createElement('div');sourceList.className='chat-sources';for(const source of sources){const chip=document.createElement('span');chip.className='chat-source';chip.dir='auto';chip.textContent=`▤ ${source.filename} · ${t('page')} ${new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(source.page)}`;updateTextLanguage(chip,chip.textContent);sourceList.append(chip)}bubble.append(sourceList)}
 function historyForRequest(conversation){return conversation.messages.filter(message=>message.role==='user'||(message.role==='assistant'&&message.status!=='error')).filter(message=>message.content.trim()).slice(-12).map(message=>({role:message.role,content:Array.from(message.content).slice(-8000).join('')}))}
 async function askQuestion(){
-  const question=$('question').value.trim();if(!question){toast('Write a question first.');return}
-  if(!modelsReady||!selectedModel){toast('Select an installed Ollama model before sending.');return}
+  const question=$('question').value.trim();if(!question){toast('writeQuestion');return}
+  if(!modelsReady||!selectedModel){toast('selectInstalledModel');return}
   const conversation=currentConversation();if(!conversation)return;
   const history=historyForRequest(conversation);
   const userMessage={role:'user',content:question};
@@ -122,28 +228,28 @@ async function askQuestion(){
   persistConversation(conversation);
   renderConversation();
 
-  const assistantMessage={role:'assistant',content:'',sources:[],status:'streaming',statusMessage:'Searching documents and preparing an answer…'};
-  const assistantView=createMessageView(assistantMessage);$('chat-messages').append(assistantView.row);
+  const assistantMessage={role:'assistant',content:'',sources:[],status:'streaming',statusMessageKey:'searchingDocuments'};
+  activeAssistantMessage=assistantMessage;activeAssistantView=createMessageView(assistantMessage);$('chat-messages').append(activeAssistantView.row);
   $('chat-messages').scrollTop=$('chat-messages').scrollHeight;
   $('question').value='';updateTextLanguage($('question'));
-  chatIsStreaming=true;updateChatControls();$('ask').textContent='Thinking…';
+  chatIsStreaming=true;updateChatControls();$('ask').textContent=t('thinking');
   let finished=false;
   try{
     const response=await fetch('/api/ask/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,history,model:selectedModel})});
-    if(!response.ok){let data={};try{data=await response.json()}catch{}throw new Error(data.detail||`Request failed (${response.status})`)}
-    if(!response.body)throw new Error('Streaming is unavailable in this browser.');
+    if(!response.ok){let data={};try{data=await response.json()}catch{}throw new Error(data.detail||`${t('requestFailed')} (${response.status})`)}
+    if(!response.body)throw new Error(t('streamUnavailable'));
     const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
     const receive=frame=>{
       const payload=frame.split('\n').filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trimStart()).join('\n');
       if(!payload)return;
       const event=JSON.parse(payload);
-      if(event.type==='sources'){assistantMessage.sources=Array.isArray(event.sources)?event.sources:[];renderSources(assistantView.bubble,assistantMessage.sources)}
-      else if(event.type==='status'){assistantMessage.statusMessage=event.message;if(assistantView.status)assistantView.status.textContent=event.message}
+      if(event.type==='sources'){assistantMessage.sources=Array.isArray(event.sources)?event.sources:[];renderSources(activeAssistantView.bubble,assistantMessage.sources)}
+      else if(event.type==='status'){assistantMessage.statusMessage=event.message;assistantMessage.statusMessageKey=null;if(activeAssistantView.status)activeAssistantView.status.textContent=translateServerMessage(event.message)}
       else if(event.type==='token'){
         assistantMessage.content+=event.text;
-        assistantView.content.textContent=assistantMessage.content;
-        updateTextLanguage(assistantView.content,assistantMessage.content);
-        assistantView.status?.remove();assistantView.status=null;
+        activeAssistantView.content.textContent=assistantMessage.content;
+        updateTextLanguage(activeAssistantView.content,assistantMessage.content);
+        activeAssistantView.status?.remove();activeAssistantView.status=null;
       }else if(event.type==='error')throw new Error(event.message);
       else if(event.type==='done')finished=true;
     };
@@ -155,22 +261,24 @@ async function askQuestion(){
         while((boundary=buffer.indexOf('\n\n'))>=0){receive(buffer.slice(0,boundary));buffer=buffer.slice(boundary+2)}
         if(done){if(buffer.trim())receive(buffer);break}
       }
-      if(!finished)throw new Error('The answer stream ended unexpectedly.');
+      if(!finished)throw new Error(t('streamEnded'));
     }finally{reader.releaseLock()}
     assistantMessage.status='complete';
     conversation.messages.push({...assistantMessage,createdAt:new Date().toISOString()});
     persistConversation(conversation);
   }catch(e){
-    assistantMessage.status='error';assistantMessage.statusMessage=`Error: ${e.message}`;
-    const failedView=createMessageView(assistantMessage);assistantView.row.replaceWith(failedView.row);
+    assistantMessage.status='error';assistantMessage.error=e.message;
+    const failedView=createMessageView(assistantMessage);activeAssistantView.row.replaceWith(failedView.row);activeAssistantView=failedView;
     conversation.messages.push({...assistantMessage,createdAt:new Date().toISOString()});
     persistConversation(conversation);
-  }finally{chatIsStreaming=false;updateChatControls();$('ask').textContent='Send ↗';$('question').focus()}
+  }finally{chatIsStreaming=false;activeAssistantMessage=null;activeAssistantView=null;updateChatControls();$('ask').textContent=t('send');$('question').focus()}
 }
+$('theme-toggle').onclick=()=>setTheme(currentTheme==='dark'?'light':'dark');
+$('language-toggle').onclick=()=>setLanguage(currentLanguage==='en'?'fa':'en');
 $('ask').onclick=askQuestion;
 $('question').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('ask').click()}});
 $('chat-history').addEventListener('change',e=>{activeConversationId=e.target.value;renderConversation()});
-$('model-select').addEventListener('change',e=>{const model=e.target.value;if(!availableModels.includes(model))return;selectedModel=model;saveSelectedModel(model);$('model-status').classList.remove('error');$('model-status').textContent=`Selected: ${model}`;updateChatControls()});
+$('model-select').addEventListener('change',e=>{const model=e.target.value;if(!availableModels.includes(model))return;selectedModel=model;savedUnavailableModel='';saveSelectedModel(model);modelState='selected';renderModelStatus();updateChatControls()});
 $('refresh-models').onclick=loadModels;
 $('new-chat').onclick=beginConversation;
 $('delete-chat').onclick=deleteConversation;
@@ -178,7 +286,7 @@ $('refresh').onclick=refreshDocs;
 conversations=loadConversations();
 if(!conversations.length)conversations.push(createConversation());
 activeConversationId=conversations[0].id;
-renderConversation();updateChatControls();
+renderConversation();updateChatControls();applyLanguage();
 loadModels();health();refreshDocs();setInterval(health,15000);
 </script>
 </body></html>
