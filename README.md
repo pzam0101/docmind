@@ -97,3 +97,4 @@ The stream emits a `sources` event, incremental `token` events, then `done` (or 
 - Job progress is held in memory. ChromaDB data is persistent. If the server restarts during ingestion, upload the same PDF again to resume from saved chunks.
 - Keep this app behind a trusted network or add authentication before exposing it to the public internet.
 - Ollama thinking is enabled for answers. If a model returns thinking without answer text, DocMind retries final-answer generation without thinking. The UI streams only the final answer; private step-by-step reasoning is not sent to the browser.
+- Answer generation uses a lower temperature (`0.2`) and `top_p` (`0.8`) to reduce randomness.

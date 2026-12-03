@@ -34,6 +34,7 @@ EMBED_BATCH_SIZE = int(os.getenv("EMBED_BATCH_SIZE", "16"))
 TOP_K = int(os.getenv("TOP_K", "5"))
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "500"))
 THINKING_TOKEN_LIMIT = 512
+GENERATION_OPTIONS = {"temperature": 0.2, "top_p": 0.8}
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
@@ -366,7 +367,7 @@ def ask(request: AskRequest):
             messages=[{"role": "user", "content": prompt}],
             think=True,
             stream=False,
-            options={"num_predict": THINKING_TOKEN_LIMIT},
+            options={**GENERATION_OPTIONS, "num_predict": THINKING_TOKEN_LIMIT},
         )
         answer = response.message.content or ""
         if not answer.strip():
@@ -376,6 +377,7 @@ def ask(request: AskRequest):
                 messages=[{"role": "user", "content": prompt}],
                 think=False,
                 stream=False,
+                options=GENERATION_OPTIONS.copy(),
             )
             answer = response.message.content or ""
         if not answer.strip():
@@ -402,7 +404,7 @@ def ask_stream(request: AskRequest):
                 messages=[{"role": "user", "content": prompt}],
                 think=True,
                 stream=True,
-                options={"num_predict": THINKING_TOKEN_LIMIT},
+                options={**GENERATION_OPTIONS, "num_predict": THINKING_TOKEN_LIMIT},
             ):
                 content = getattr(chunk.message, "content", None) or ""
                 if content:
@@ -420,6 +422,7 @@ def ask_stream(request: AskRequest):
                     messages=[{"role": "user", "content": prompt}],
                     think=False,
                     stream=True,
+                    options=GENERATION_OPTIONS.copy(),
                 ):
                     content = getattr(chunk.message, "content", None) or ""
                     if content:
