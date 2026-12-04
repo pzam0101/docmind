@@ -231,6 +231,37 @@ function renderMarkdownTable(parent,headerLine,rows){
   for(const rowText of rows){const row=document.createElement('tr');for(const value of splitMarkdownTableRow(rowText)){const cell=document.createElement('td');renderInlineMarkdown(cell,value);row.append(cell)}body.append(row)}
   table.append(body);wrapper.append(table);parent.append(wrapper);
 }
+function markdownListItem(line){
+  const match=line.match(/^([ \t]*)(\p{Decimal_Number}+[.)]|[-+*])\s+(.+)$/u);
+  return match?{indent:match[1].replace(/\t/gu,'    ').length,ordered:/^\p{Decimal_Number}/u.test(match[2]),text:match[3]}:null;
+}
+function renderMarkdownList(parent,lines,startIndex,indent,ordered){
+  const list=document.createElement('ul');
+  let index=startIndex,currentItem=null;
+  while(index<lines.length){
+    if(!lines[index].trim()){
+      let nextIndex=index+1;
+      while(nextIndex<lines.length&&!lines[nextIndex].trim())nextIndex++;
+      const nextItem=markdownListItem(lines[nextIndex]||'');
+      if(!nextItem)break;
+      if(nextItem.indent===indent&&nextItem.ordered===ordered){index=nextIndex;continue}
+      if(nextItem.indent>indent&&currentItem){index=nextIndex;continue}
+      break;
+    }
+    const item=markdownListItem(lines[index]);
+    if(item&&item.indent>indent&&currentItem){
+      index=renderMarkdownList(currentItem,lines,index,item.indent,item.ordered);
+      continue;
+    }
+    if(!item||item.indent!==indent||item.ordered!==ordered)break;
+    currentItem=document.createElement('li');
+    renderInlineMarkdown(currentItem,item.text);
+    list.append(currentItem);
+    index++;
+  }
+  parent.append(list);
+  return index;
+}
 function renderMarkdown(content,text){
   content.replaceChildren();content.classList.add('markdown-content');
   const lines=text.replace(/\r\n?/gu,'\n').split('\n');
@@ -254,15 +285,9 @@ function renderMarkdown(content,text){
       while(index<lines.length&&lines[index].trim()&&lines[index].includes('|'))rows.push(lines[index++]);
       renderMarkdownTable(content,line,rows);continue;
     }
-    const unordered=line.match(/^\s{0,3}[-+*]\s+(.+)$/u),ordered=line.match(/^\s{0,3}\d+[.)]\s+(.+)$/u);
-    if(unordered||ordered){
-      flushParagraph();const list=document.createElement(ordered?'ol':'ul');
-      while(index<lines.length){
-        const item=lines[index].match(ordered?/^\s{0,3}\d+[.)]\s+(.+)$/u:/^\s{0,3}[-+*]\s+(.+)$/u);
-        if(!item)break;
-        const element=document.createElement('li');renderInlineMarkdown(element,item[1]);list.append(element);index++;
-      }
-      content.append(list);continue;
+    const listItem=markdownListItem(line);
+    if(listItem&&listItem.indent<=3){
+      flushParagraph();index=renderMarkdownList(content,lines,index,listItem.indent,listItem.ordered);continue;
     }
     paragraph.push(line);index++;
   }
