@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
+
+from app.services.llm import response_metrics, stream_answer
 
 
 def _insert_context(collection):
@@ -114,9 +117,10 @@ def test_llm_connection_failure_returns_gateway_error(
     assert "Generation failed: Ollama is unavailable" in response.json()["detail"]
 
 
-def test_streaming_response_emits_sources_tokens_and_done(
+def test_streaming_response_emits_sources_tokens_usage_and_done(
     client,
     isolated_collection,
+    mock_ollama,
 ):
     _insert_context(isolated_collection)
 
@@ -137,4 +141,85 @@ def test_streaming_response_emits_sources_tokens_and_done(
     ]
     assert events[0]["type"] == "sources"
     assert any(event["type"] == "token" for event in events)
+    metadata = next(event for event in events if event["type"] == "metadata")
+    assert metadata["input_tokens"] == 10
+    assert metadata["output_tokens"] == 5
+    assert metadata["total_tokens"] == 15
+    assert metadata["generation_time_seconds"] >= 0
     assert events[-1]["type"] == "done"
+    assert mock_ollama["stream_closed"] == 1
+    assert mock_ollama["client_closed"] == 1
+
+
+def test_non_streaming_response_includes_actual_usage_and_duration(
+    client,
+    isolated_collection,
+):
+    _insert_context(isolated_collection)
+
+    response = client.post(
+        "/api/ask",
+        json={"question": "Explain prompt injection", "model": "mock-model"},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["input_tokens"] == 10
+    assert payload["output_tokens"] == 5
+    assert payload["total_tokens"] == 15
+    assert payload["generation_time_seconds"] >= 0
+
+
+def test_missing_llm_token_usage_is_not_estimated():
+    metrics = response_metrics(object(), 0.25)
+
+    assert metrics == {
+        "input_tokens": None,
+        "output_tokens": None,
+        "total_tokens": None,
+        "generation_time_seconds": 0.25,
+    }
+
+
+def test_stream_generator_closes_ollama_connection_when_cancelled(
+    monkeypatch,
+):
+    import ollama
+
+    state = {"stream_closed": False, "client_closed": False}
+
+    class BlockingClient:
+        async def chat(self, **kwargs):
+            async def chunks():
+                try:
+                    yield type(
+                        "Chunk",
+                        (),
+                        {
+                            "message": type(
+                                "Message",
+                                (),
+                                {"content": "Partial answer"},
+                            )(),
+                            "prompt_eval_count": None,
+                            "eval_count": None,
+                        },
+                    )()
+                    await asyncio.Event().wait()
+                finally:
+                    state["stream_closed"] = True
+
+            return chunks()
+
+        async def close(self):
+            state["client_closed"] = True
+
+    monkeypatch.setattr(ollama, "AsyncClient", BlockingClient)
+
+    async def cancel_stream():
+        generator = stream_answer("mock-model", [])
+        assert (await anext(generator))["text"] == "Partial answer"
+        await generator.aclose()
+
+    asyncio.run(cancel_stream())
+    assert state == {"stream_closed": True, "client_closed": True}

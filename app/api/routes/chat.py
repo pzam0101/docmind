@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from typing import Any
 
 from fastapi import APIRouter
@@ -19,20 +19,23 @@ router = APIRouter()
 def ask(request: AskRequest) -> AskResponse:
     model = resolve_generation_model(request.model)
     messages, sources = prepare_answer(request)
-    return AskResponse(answer=generate_answer(model, messages), sources=sources)
+    answer, metadata = generate_answer(model, messages)
+    return AskResponse(answer=answer, sources=sources, **metadata)
 
 
 @router.post("/api/ask/stream")
-def ask_stream(request: AskRequest) -> StreamingResponse:
+async def ask_stream(request: AskRequest) -> StreamingResponse:
     model = resolve_generation_model(request.model)
     messages, sources = prepare_answer(request)
 
     def event(data: dict[str, Any]) -> str:
         return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
 
-    def generate() -> Iterator[str]:
+    async def generate() -> AsyncIterator[str]:
         yield event({"type": "sources", "sources": sources})
-        yield from (event(item) for item in stream_answer(model, messages))
+        yield event({"type": "generation_started"})
+        async for item in stream_answer(model, messages):
+            yield event(item)
 
     return StreamingResponse(
         generate(),

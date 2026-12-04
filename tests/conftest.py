@@ -46,6 +46,8 @@ def isolated_collection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 @pytest.fixture
 def mock_ollama(monkeypatch: pytest.MonkeyPatch):
+    state = {"stream_closed": 0, "client_closed": 0}
+
     def list_models():
         return SimpleNamespace(
             models=[SimpleNamespace(model="mock-model")]
@@ -58,13 +60,39 @@ def mock_ollama(monkeypatch: pytest.MonkeyPatch):
         chunk = SimpleNamespace(
             message=SimpleNamespace(
                 content="Mock answer grounded in [sample.pdf, page 1]."
-            )
+            ),
+            prompt_eval_count=10,
+            eval_count=5,
         )
         return iter([chunk]) if stream else chunk
+
+    class MockAsyncClient:
+        async def chat(self, model: str, messages: list[dict], **kwargs):
+            async def chunks():
+                try:
+                    yield SimpleNamespace(
+                        message=SimpleNamespace(content="Mock streamed answer."),
+                        prompt_eval_count=None,
+                        eval_count=None,
+                    )
+                    yield SimpleNamespace(
+                        message=SimpleNamespace(content=""),
+                        prompt_eval_count=10,
+                        eval_count=5,
+                    )
+                finally:
+                    state["stream_closed"] += 1
+
+            return chunks()
+
+        async def close(self):
+            state["client_closed"] += 1
 
     monkeypatch.setattr(ollama, "list", list_models)
     monkeypatch.setattr(ollama, "embed", embed_texts)
     monkeypatch.setattr(ollama, "chat", chat)
+    monkeypatch.setattr(ollama, "AsyncClient", MockAsyncClient)
+    return state
 
 
 @pytest.fixture
