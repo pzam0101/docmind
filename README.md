@@ -1,160 +1,86 @@
 <p align="center">
-  <img src="app/static/favicon.svg" alt="DocMind logo" width="88" height="88">
+  <img src="app/static/favicon.svg" alt="DocMind logo" width="72" height="72">
 </p>
 
 <h1 align="center">DocMind</h1>
 
 <p align="center">
-  A lightweight, locally hosted AI document assistant.
-  Ask questions about your PDFs and get answers grounded in retrieved passages.
+  Simple / Private / Local
 </p>
-
 <p align="center">
-  <img src="https://img.shields.io/badge/Privacy-local--first-168b70" alt="Local-first">
+  <img src="https://img.shields.io/badge/Privacy-Local-168b70" alt="Local">
   <img src="https://img.shields.io/badge/Hardware-CPU--capable-4267a5" alt="CPU capable">
   <img src="https://img.shields.io/badge/Documents-PDF--only-bb7a24" alt="PDF only">
 </p>
 
-> **Private by design. Lightweight to run. Simple to use.**
->
-> Run the application and its Ollama models on infrastructure you control, including CPU-only machines. Upload a PDF, ask a question, and explore cited answers.
+DocMind is a self-hostable web application for searching and asking questions about text-based PDF documents. It extracts and chunks PDF text, creates embeddings through Ollama, stores those chunks in ChromaDB, and uses retrieved passages as context for answers from an Ollama chat model.
 
-## Table of Contents
+## Contents
 
-- [Overview](#overview)
-- [Key Features](#key-features)
-- [Privacy and Security](#privacy-and-security)
-- [Lightweight Architecture](#lightweight-architecture)
-- [Supported Documents and Limitations](#supported-documents-and-limitations)
+- [Project overview](#project-overview)
+- [Key features](#key-features)
 - [Screenshots](#screenshots)
-- [Requirements and Prerequisites](#requirements-and-prerequisites)
-- [Installation and Setup](#installation-and-setup)
-- [Usage Guide](#usage-guide)
-- [Configuration](#configuration)
-- [Technology Stack](#technology-stack)
+- [Demo](#demo)
+- [Installation and usage](#installation-and-usage)
+- [Windows installation](#windows-installation)
+- [Use cases](#use-cases)
+- [Architecture](#architecture)
+- [Performance and resource requirements](#performance-and-resource-requirements)
+- [API](#api)
 - [Testing](#testing)
-- [Current Limitations](#current-limitations)
-- [Roadmap](#roadmap)
+- [Limitations and privacy](#limitations-and-privacy)
 - [License](#license)
 
-## Overview
+## Project overview
 
-DocMind is a self-hostable Retrieval-Augmented Generation (RAG) application for asking questions about your PDF documents. It extracts selectable text, creates embeddings with an Ollama embedding model, stores document chunks in a persistent ChromaDB collection, and retrieves relevant passages for answer generation with an Ollama chat model.
+DocMind provides a browser interface and FastAPI backend for building a searchable knowledge base from PDFs. The backend is a modular monolith: `app/api/` handles HTTP routes, `app/services/` contains document, embedding, retrieval, and LLM operations, `app/schemas/` defines request and response models, `app/core/` holds configuration, and `app/static/` contains the HTML, CSS, and JavaScript frontend. The root `main.py` exposes the ASGI application.
 
-The web application is built with FastAPI and a lightweight browser interface. Chat conversations and display preferences are saved in the browser's LocalStorage; document files and their indexed chunks are stored by the application on the configured host.
+The main components are FastAPI, PyMuPDF, Ollama, and ChromaDB. Ollama provides both the document/query embeddings and chat completions; ChromaDB persists the indexed chunks and their source metadata.
 
-The backend is organized as a lightweight modular monolith: `app/api/` handles HTTP routes, `app/services/` contains PDF, vector-store, retrieval, and LLM operations, `app/schemas/` defines API data models, `app/core/` centralizes configuration, and `app/static/` contains the browser application. The root `main.py` remains the Uvicorn entry point.
+## Key features
 
-## Key Features
-
-| Capability | Available today |
-|---|---|
-| PDF ingestion | Upload by file picker or drag and drop; view indexing progress |
-| RAG question answering | Retrieve relevant document passages for each question |
-| Source references | Include document filenames and page numbers with answers |
-| Conversational chat | Ask follow-up questions with bounded message history |
-| Streaming | Stream answer text to the browser using Server-Sent Events |
-| Local model selection | Discover installed Ollama models and select the chat model in the UI |
-| Persistent chat history | Create, select, and delete browser-stored conversations |
-| English and Persian | Switch interface language; Persian uses a right-to-left layout |
-| Light and dark themes | Switch themes independently; preferences persist in LocalStorage |
-| Markdown responses | Render headings, emphasis, lists, tables, and code in assistant replies |
-| Document management | List and remove indexed documents |
-| Resumable indexing | Re-upload a document to continue indexing chunks not already stored |
-
-## Privacy and Security
-
-### Local-first operation
-
-- DocMind can run on your own computer or private infrastructure. A third-party AI cloud provider is not required by the application.
-- Uploaded PDFs are kept in the application's `uploads/` directory, and indexed text, vectors, and metadata are stored in the configured ChromaDB database.
-- The browser keeps chat history and appearance/model preferences in LocalStorage rather than in a server-side chat database.
-- Embeddings and chat requests are sent to the Ollama service configured for the application. By default, Ollama is commonly run locally, but it can be configured to use another host.
-
-**Privacy depends on your deployment.** If Ollama is remote, prompts and document text used for embedding or answering are sent to that configured host. Network, operating-system, backup, browser, and host security are also your responsibility. Local operation is not an absolute security guarantee and does not ensure data never leaves your machine.
-
-### Deployment notes
-
-- The application does not currently implement user authentication or authorization.
-- For local use, bind the web server to `127.0.0.1`. Do not expose it directly to an untrusted network.
-- Before enabling LAN or internet access, place it behind suitable authentication and transport security, and configure network access controls.
-- Treat the files in `uploads/`, the ChromaDB directory, browser LocalStorage, and Ollama host as sensitive data.
-
-## Lightweight Architecture
-
-DocMind separates document ingestion, retrieval, and answer generation. It can run without a dedicated GPU: Ollama supports CPU inference, though response speed depends on the selected model, available memory, and CPU.
-
-```mermaid
-flowchart LR
-    Browser["Browser UI<br/>Chat history and preferences in LocalStorage"]
-    API["FastAPI application"]
-    PDF["PDF text extraction<br/>PyMuPDF"]
-    Embed["Ollama embedding model"]
-    DB[("Persistent ChromaDB")]
-    LLM["Selected Ollama chat model"]
-
-    Browser -->|"PDF upload / question"| API
-    API --> PDF
-    PDF --> Embed
-    Embed --> DB
-    API -->|"Question embedding"| Embed
-    DB -->|"Relevant chunks"| API
-    API -->|"Context + bounded history"| LLM
-    LLM -->|"Answer stream + sources"| Browser
-```
-
-The browser sends requests to FastAPI. The backend extracts PDF text, stores embeddings and document chunks in ChromaDB, retrieves relevant passages for each question, and asks the selected Ollama model to produce a grounded answer. The configured Ollama host may be on the same machine or elsewhere.
-
-## Supported Documents and Limitations
-
-| Document type | Status | Notes |
-|---|---|---|
-| Text-based PDF | Supported | Text is extracted page by page and split into overlapping chunks. |
-| Scanned or image-only PDF | Not supported | OCR has not been implemented; the PDF must contain selectable text. |
-| Other file types | Not supported | The upload interface and API currently accept PDF files only. |
-
-**PDF-only is an important current limitation.** Scanned PDFs and image-only PDFs cannot be indexed until OCR support is implemented.
+- Upload PDFs by selecting a file or dragging it into the upload area. Indexing runs as a background task and reports progress.
+- Extract selectable text page by page, split it into overlapping chunks, and retain page information for source references.
+- Retrieve relevant chunks from ChromaDB and include their filenames and pages with answers.
+- Stream answers as they are generated, or use the JSON answer endpoint.
+- Discover installed Ollama chat models and select a model in the interface. The embedding model is configured separately.
+- Keep multiple conversations in browser LocalStorage, including recent context for follow-up questions.
+- Copy responses; view available token and response-time metrics; stop generation; and regenerate the latest answer.
+- Cancel PDF uploads or indexing jobs. Cancellation removes chunks created by the cancelled job without removing records that were already indexed.
+- Switch between English and Persian, with right-to-left layout for Persian, and between light and dark themes.
+- List and remove indexed documents. Removing a document deletes its ChromaDB records; it does not delete the original PDF from `uploads/`.
 
 ## Screenshots
 
-No application screenshots are included yet. Add genuine captures of the running interface to [`assets/screenshots/`](assets/screenshots/), then uncomment the corresponding Markdown images below.
+These screenshots are captures of the running DocMind interface.
 
-<!--
-![DocMind dashboard](assets/screenshots/dashboard.png)
-![DocMind document chat](assets/screenshots/chat.png)
--->
+![DocMind answering a question about SSH password authentication](assets/screenshots/CIS_SSH_screenshot.jpg)
 
-## Requirements and Prerequisites
+_SSH example: an answer about SSH password authentication with source references._
 
-| Requirement | Details |
-|---|---|
-| Python | Python 3.10 or newer |
-| Ollama | Installed and reachable from the FastAPI application |
-| Embedding model | An installed Ollama embedding model; default: `bge-m3` |
-| Chat model | At least one installed Ollama chat model; default: `qwen3.5:0.8b` |
-| Browser | A modern browser with JavaScript and LocalStorage enabled |
-| GPU | Not required; CPU-only inference is supported, with speed dependent on model and hardware |
-| Documents | Text-based PDF files only |
+![DocMind answering a question about OWASP AI security risks](assets/screenshots/OWASP_AI_screenshot.jpg)
 
-The model names above are defaults, not a fixed model catalogue. The chat interface discovers installed models from Ollama and allows you to choose one.
+_OWASP example: PDF indexing progress and a document-based answer about AI security considerations._
 
-## Installation and Setup
+![DocMind answering a question about Alice in Wonderland](assets/screenshots/Wonderland_screenshot.jpg)
 
-### 1. Create a Python environment
+_Book example: an answer about Alice in Wonderland with citations to the indexed document._
 
-From the project directory:
+## Demo
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -r requirements.txt
-```
+[Open or download the DocMind demo video](assets/videos/DEMO_USAGE_X2.mkv). The supplied recording is played at **2× speed**.
 
-On Windows, activate the environment with `.venv\Scripts\activate` and use `python -m pip` in place of `.venv/bin/python -m pip`.
+![Animated preview of the DocMind demo, played at 2× speed](assets/videos/DEMO_USAGE_X2.gif)
 
-### 2. Install and start Ollama
+## Installation and usage
 
-Install Ollama using the instructions for your operating system and make sure its service is running. Pull the default embedding and chat models:
+### Prerequisites
+
+- Python **3.11 or newer** is the recommended installation target. The repository does not declare a formal `requires-python` minimum; dependency versions in `requirements.txt` are unpinned.
+- [Ollama](https://ollama.com/) installed and reachable by the application.
+- A modern browser with JavaScript and LocalStorage enabled.
+
+The default embedding model is `bge-m3`; the default chat model is `qwen3.5:0.8b`. Pull both into the Ollama service that DocMind will use:
 
 ```bash
 ollama pull bge-m3
@@ -162,136 +88,202 @@ ollama pull qwen3.5:0.8b
 ollama list
 ```
 
-You can use a different locally installed chat model from the model selector in DocMind. Keep the embedding model available for indexing and retrieval.
+If Ollama is not already running as a service, start it in a separate terminal with `ollama serve`.
 
-### 3. Configure the application
+### Linux and macOS
 
-The repository includes [`.env.example`](.env.example). Copy it to `.env` and adjust values if needed:
+Run these commands from the project root:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+If you want to override the defaults, copy `.env.example` and export its values in the shell before starting DocMind:
 
 ```bash
 cp .env.example .env
-```
-
-The application does **not** automatically load `.env`. In a Bash-compatible shell, export its values before starting the server:
-
-```bash
 set -a
 source .env
 set +a
 ```
 
-Alternatively, export the environment variables directly in your shell. Make sure `CHROMA_PATH` points to the database you intend to use. Relative `CHROMA_PATH` values are resolved from the project root, so the default `./chroma_db` continues using the database shipped in the project directory regardless of the server's working directory.
+The application reads environment variables at startup; it does **not** load `.env` files itself. See [Configuration](#configuration) for the available settings and the sample-file `TOP_K` value.
 
-To reuse an existing ChromaDB database, set `CHROMA_PATH` to its exact directory and keep the intended `COLLECTION_NAME`. Starting with a different path creates or uses a different database.
-
-### 4. Start DocMind
+Start the application from the project root:
 
 ```bash
-.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000
+python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-Open the application at <http://127.0.0.1:8000>. FastAPI's interactive API documentation is available at <http://127.0.0.1:8000/docs>.
+Open <http://127.0.0.1:8000>. FastAPI's interactive API documentation is at <http://127.0.0.1:8000/docs>.
 
-For development, Uvicorn's `--reload` option can be added. Do not bind to `0.0.0.0` or expose this unauthenticated application to an untrusted network.
+### Basic usage
 
-## Usage Guide
+1. Start Ollama and DocMind.
+2. Select an installed chat model in the interface.
+3. Upload a text-based PDF.
+4. Wait for extraction and indexing to finish; progress appears in the upload panel.
+5. Ask a question about the indexed documents, or ask a follow-up.
+6. Review the answer and its source filename/page references. Available usage metrics appear in the response information control; unavailable token counts are shown as `N/A`.
+7. Use the document list to review or remove indexed documents.
 
-1. Start Ollama and the DocMind server.
-2. Open the web application and select an installed chat model.
-3. Upload a text-based PDF by dropping it into the upload area or browsing for it.
-4. Wait for background indexing to finish. Progress is displayed in the interface.
-5. Ask a question about the indexed documents. Follow-up questions use recent conversation context and trigger document retrieval again.
-6. Review the answer and its source filename/page references. Chat history is stored in this browser.
-7. Use the header controls to independently change the theme or switch between English and Persian.
-8. Use the knowledge base list to refresh or remove an indexed document.
+## Windows installation
 
-The REST API also supports JSON answers and streaming responses:
+The Python application uses standard Python packages and project-relative paths. The repository does not include Windows-specific CI or a Windows test matrix, so Windows installation is documented but not independently verified here. Use Python 3.11 or newer and install an Ollama version supported on your Windows system.
+
+1. Install Python 3.11 or newer and Ollama for Windows. Open PowerShell and confirm Python is available:
+
+   ```powershell
+   py -3 --version
+   ```
+
+2. From the project root, create a virtual environment and install the dependencies:
+
+   ```powershell
+   py -3 -m venv .venv
+   .\.venv\Scripts\python.exe --version
+   .\.venv\Scripts\python.exe -m pip install --upgrade pip
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   ```
+
+   Confirm the created environment reports Python 3.11 or newer.
+
+3. Start or verify Ollama, then download the default models:
+
+   ```powershell
+   ollama pull bge-m3
+   ollama pull qwen3.5:0.8b
+   ollama list
+   ```
+
+   If Ollama is not already running, start `ollama serve` in another PowerShell window.
+
+4. Defaults work without a `.env` file. To set overrides, use PowerShell environment variables in the same window that will run DocMind. For example:
+
+   ```powershell
+   $env:CHROMA_PATH = (Join-Path $PWD "chroma_db")
+   $env:COLLECTION_NAME = "pdf_knowledge"
+   $env:EMBED_MODEL = "bge-m3"
+   $env:LLM_MODEL = "qwen3.5:0.8b"
+   # Set this only if Ollama is not at its default address.
+   $env:OLLAMA_HOST = "http://localhost:11434"
+   ```
+
+5. Start the server from the project root:
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
+   ```
+
+   Visit <http://127.0.0.1:8000>. If a dependency has no compatible wheel for the selected Python version, use a Python version supported by that dependency or run DocMind in a compatible Linux environment such as WSL.
+
+## Use cases
+
+- Upload internal policies or private manuals and ask questions against their contents.
+- Search technical guides, configuration manuals, and operational documentation.
+- Study books, course materials, and research papers by asking for summaries or explanations.
+- Compare information across indexed documents and request conclusions grounded in the retrieved passages.
+- Find information in lengthy PDFs without manually searching page by page.
+
+Answers are generated from retrieved document context, but they can still be incomplete or incorrect. Check the displayed source references and original documents, especially for consequential decisions.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["Browser UI<br/>Chat history and preferences in LocalStorage"]
+    API["FastAPI application"]
+    PDF["PDF text extraction<br/>PyMuPDF"]
+    Chunks["Page-aware text chunks"]
+    Embed["Ollama embedding model"]
+    DB[("Persistent ChromaDB")]
+    LLM["Selected Ollama chat model"]
+
+    Browser -->|"PDF upload"| API
+    API --> PDF --> Chunks --> Embed --> DB
+    Browser -->|"Question and recent history"| API
+    API -->|"Query embedding"| Embed
+    Embed --> API
+    API -->|"Similarity search"| DB
+    DB -->|"Relevant chunks and source metadata"| API
+    API -->|"Question, history, and retrieved context"| LLM
+    LLM -->|"Answer stream or JSON response"| API
+    API -->|"Answer and source references"| Browser
+```
+
+Uploaded PDFs are stored in the project's `uploads/` directory. ChromaDB stores chunk text, embeddings, and source metadata under `CHROMA_PATH`, which defaults to the project-root `chroma_db/` directory. The frontend is served by FastAPI from `app/static/`; its CSS and JavaScript are served under `/static/`.
+
+## Performance and resource requirements
+
+DocMind is a small FastAPI application with a plain HTML/CSS/JavaScript frontend; it does not require a separate frontend build system. A dedicated GPU is not required when Ollama and the selected models support CPU inference. GPU acceleration is optional. Generation and embedding speed, as well as usable model size, depend on the chosen Ollama models and available hardware and memory. No performance benchmarks are provided.
+
+## API
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/api/health` | Check Ollama and ChromaDB status |
-| `GET` | `/api/models` | List locally installed Ollama models |
-| `POST` | `/api/upload` | Upload a PDF for indexing |
-| `GET` | `/api/jobs/{job_id}` | Read background indexing progress |
+| `GET` | `/api/health` | Report Ollama connectivity and ChromaDB collection status |
+| `GET` | `/api/models` | List models available from Ollama |
+| `POST` | `/api/upload` | Upload a PDF and start background indexing |
+| `GET` | `/api/jobs/{job_id}` | Read indexing progress |
+| `DELETE` | `/api/jobs/{job_id}` | Request cancellation of an upload or indexing job |
 | `GET` | `/api/documents` | List indexed documents |
-| `POST` | `/api/ask` | Retrieve context and return a JSON answer |
-| `POST` | `/api/ask/stream` | Stream sources and answer tokens using SSE |
 | `DELETE` | `/api/documents/{file_hash}` | Remove an indexed document and its chunks |
-
-Example request:
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/ask \
-  -H 'Content-Type: application/json' \
-  -d '{"question":"Summarize the main topics in this document.","top_k":5}'
-```
-
-Ask endpoints accept optional `history` (up to 12 user/assistant messages) and `model` fields. The requested model must be installed in the Ollama service. Retrieval uses the configured embedding model regardless of the selected chat model.
+| `POST` | `/api/ask` | Return an answer and sources as JSON |
+| `POST` | `/api/ask/stream` | Stream sources and answer events using Server-Sent Events |
 
 ## Configuration
 
-Environment variables are read by the application at startup. Values shown are the defaults from the current source and [`.env.example`](.env.example).
+Settings are read from process environment variables when the application starts. Relative `CHROMA_PATH` values are resolved from the project root. `UPLOAD_DIR` is fixed to the project's `uploads/` directory and is not an environment-variable setting.
 
-| Variable | Default | Description |
+| Variable | Application default | Description |
 |---|---:|---|
-| `CHROMA_PATH` | `./chroma_db` | Persistent ChromaDB directory; relative paths are resolved from the project root. |
-| `COLLECTION_NAME` | `pdf_knowledge` | ChromaDB collection used for indexed PDF chunks. |
-| `EMBED_MODEL` | `bge-m3` | Ollama model used to embed documents and retrieval queries. |
-| `LLM_MODEL` | `qwen3.5:0.8b` | Default generation model for API requests without a `model`; the UI can select an installed model per request. |
-| `CHUNK_SIZE` | `1000` | Maximum text chunk size used during ingestion. |
-| `CHUNK_OVERLAP` | `150` | Overlap between adjacent text chunks. Must be less than `CHUNK_SIZE`. |
-| `EMBED_BATCH_SIZE` | `16` | Number of chunks embedded per ingestion batch. |
-| `TOP_K` | `5` | Default number of retrieved chunks; API requests may select 1–20. |
-| `MAX_UPLOAD_MB` | `500` | Maximum PDF upload size in megabytes. |
-| `OLLAMA_HOST` | Ollama SDK default | Optional Ollama service address supported by the Ollama Python client. |
+| `CHROMA_PATH` | `./chroma_db` | Persistent ChromaDB directory. |
+| `COLLECTION_NAME` | `pdf_knowledge` | ChromaDB collection name. |
+| `EMBED_MODEL` | `bge-m3` | Ollama model used for document and question embeddings. |
+| `LLM_MODEL` | `qwen3.5:0.8b` | Default Ollama chat model for API requests without a model selection. |
+| `CHUNK_SIZE` | `1000` | Maximum text length per chunk. |
+| `CHUNK_OVERLAP` | `150` | Overlap between adjacent chunks; must be smaller than `CHUNK_SIZE`. |
+| `EMBED_BATCH_SIZE` | `16` | Chunks embedded in one ingestion batch. |
+| `TOP_K` | `5` | Default number of chunks retrieved. API requests can specify 1–20. |
+| `MAX_UPLOAD_MB` | `500` | Maximum accepted PDF upload size in megabytes. |
+| `OLLAMA_HOST` | Ollama client default | Optional host setting read by the Ollama Python client; the sample `.env.example` notes the default local address. |
 
-Chat history, selected chat model, theme, and language preferences use browser LocalStorage; they are not environment variables.
+The application does not load `.env` automatically. `.env.example` is a reference file; if you use it, export its values yourself. It sets `TOP_K=7`, which overrides the application default of `5` when that sample is loaded.
 
-## Technology Stack
-
-| Component | Role |
-|---|---|
-| Python and FastAPI | Application API and web server |
-| Uvicorn | ASGI server |
-| PyMuPDF | Page-by-page text extraction from PDFs |
-| Ollama Python client | Model discovery, embeddings, and answer generation |
-| ChromaDB | Persistent vector storage and similarity retrieval |
-| HTML, CSS, and JavaScript | Browser interface, streaming chat, and local preferences |
-
-Python dependency ranges are maintained in [`requirements.txt`](requirements.txt).
+The chat model can also be chosen from the models reported by Ollama in the frontend. The embedding model remains controlled by `EMBED_MODEL`.
 
 ## Testing
 
-The lightweight pytest suite uses FastAPI's `TestClient`, mocks Ollama requests, and uses temporary ChromaDB storage without changing the project's `chroma_db/` or `uploads/`.
-
-Install the development test dependency and run the suite:
+The pytest suite uses FastAPI's `TestClient`, mocks Ollama requests, and uses temporary ChromaDB storage. It does not need a running Ollama service and does not use the project's persistent database or uploaded documents.
 
 ```bash
-.venv/bin/python -m pip install -r requirements-dev.txt
-.venv/bin/pytest -v
+python -m pip install -r requirements-dev.txt
+python -m pytest -v
 ```
 
-## Current Limitations
+On Windows, run the same commands through the virtual-environment interpreter:
 
-- Only PDF files are accepted.
-- OCR is not implemented; scanned and image-only PDFs cannot be indexed.
-- Indexing job progress is held in memory and is lost when the server restarts. ChromaDB data persists; re-uploading a PDF allows indexing to resume from stored chunks.
-- Chat history is stored in the browser's LocalStorage. It is not synchronized between browsers or devices and may be cleared by browser settings.
-- The application has no built-in authentication or authorization.
-- CPU-only inference works with Ollama, but latency and usable model size depend on the machine.
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -v
+```
 
-## Roadmap
+## Limitations and privacy
 
-The following are potential future improvements, not features currently provided:
+- DocMind accepts PDF files only. It extracts selectable text; OCR for scanned or image-only PDFs is not implemented.
+- Indexing job state is held in memory and is lost when the server restarts. Completed vectors persist in ChromaDB; uploading the same PDF again can resume indexing from chunks already present.
+- Chat history and appearance/model preferences are stored in browser LocalStorage, not in a server-side conversation database.
+- The application has no built-in authentication or authorization. Binding to `127.0.0.1` limits the web server to the local machine; do not expose it directly to an untrusted network.
 
-- OCR support for scanned and image-only PDFs.
-- Authentication and role-based access controls for shared deployments.
-- More document formats and richer document preview.
-- More robust job persistence and operational monitoring.
-- Deployment guidance for secured multi-user environments.
+By default, uploaded files are stored under `uploads/`, and indexed text, vectors, and metadata are stored in the project-root `chroma_db/` directory. Embedding and answer-generation requests go to the Ollama host configured for the Python client. With Ollama and models configured for local inference, these requests stay on that host. A remote Ollama host or cloud-backed model can transmit document text or retrieved context outside the machine. Privacy therefore depends on the Ollama endpoint and model configuration; DocMind does not guarantee that data never leaves your machine.
 
 ## License
 
-DocMind is open-source software licensed under the [MIT License](LICENSE). You are free to use, modify, and redistribute DocMind, including for commercial purposes, subject to the terms and conditions of the MIT License.
+DocMind is open-source software licensed under the [MIT License](LICENSE). You may use, modify, and redistribute DocMind, including for commercial purposes, subject to the license terms. The project license does not automatically apply to third-party dependencies, AI models, or external datasets; check their individual terms.
 
-The project license applies to DocMind itself; it does not automatically apply to third-party dependencies, AI models, or external datasets. Those may be subject to separate license terms.
+## Conclusion
+
+DocMind is a practical document-based assistant built around PDF text extraction, ChromaDB retrieval, and Ollama. It can run without a dedicated GPU when the selected models support CPU inference; actual speed and resource use depend on the model and machine.
