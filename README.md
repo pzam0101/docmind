@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="static/favicon.svg" alt="DocMind logo" width="88" height="88">
+  <img src="app/static/favicon.svg" alt="DocMind logo" width="88" height="88">
 </p>
 
 <h1 align="center">DocMind</h1>
@@ -41,6 +41,8 @@
 DocMind is a self-hostable Retrieval-Augmented Generation (RAG) application for asking questions about your PDF documents. It extracts selectable text, creates embeddings with an Ollama embedding model, stores document chunks in a persistent ChromaDB collection, and retrieves relevant passages for answer generation with an Ollama chat model.
 
 The web application is built with FastAPI and a lightweight browser interface. Chat conversations and display preferences are saved in the browser's LocalStorage; document files and their indexed chunks are stored by the application on the configured host.
+
+The backend is organized as a lightweight modular monolith: `app/api/` handles HTTP routes, `app/services/` contains PDF, vector-store, retrieval, and LLM operations, `app/schemas/` defines API data models, `app/core/` centralizes configuration, and `app/static/` contains the browser application. The root `main.py` remains the Uvicorn entry point.
 
 ## Key Features
 
@@ -177,7 +179,7 @@ source .env
 set +a
 ```
 
-Alternatively, export the environment variables directly in your shell. Make sure `CHROMA_PATH` points to the database you intend to use. The default `./chroma_db` path is relative to the directory from which the application is started.
+Alternatively, export the environment variables directly in your shell. Make sure `CHROMA_PATH` points to the database you intend to use. Relative `CHROMA_PATH` values are resolved from the project root, so the default `./chroma_db` continues using the database shipped in the project directory regardless of the server's working directory.
 
 To reuse an existing ChromaDB database, set `CHROMA_PATH` to its exact directory and keep the intended `COLLECTION_NAME`. Starting with a different path creates or uses a different database.
 
@@ -231,7 +233,7 @@ Environment variables are read by the application at startup. Values shown are t
 
 | Variable | Default | Description |
 |---|---:|---|
-| `CHROMA_PATH` | `./chroma_db` | Persistent ChromaDB directory; relative paths use the server's working directory. |
+| `CHROMA_PATH` | `./chroma_db` | Persistent ChromaDB directory; relative paths are resolved from the project root. |
 | `COLLECTION_NAME` | `pdf_knowledge` | ChromaDB collection used for indexed PDF chunks. |
 | `EMBED_MODEL` | `bge-m3` | Ollama model used to embed documents and retrieval queries. |
 | `LLM_MODEL` | `qwen3.5:0.8b` | Default generation model for API requests without a `model`; the UI can select an installed model per request. |
