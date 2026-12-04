@@ -40,17 +40,23 @@ Object.assign(translations.en,{
   copyResponse:"Copy answer",copied:"Copied!",copyFailed:"Could not copy the answer.",
   responseInfo:"Answer details",inputTokens:"Input tokens",outputTokens:"Output tokens",
   totalTokens:"Total tokens",generationTime:"Generation time",notAvailable:"N/A",
-  stopGeneration:"Stop"
+  stopGeneration:"Stop",regenerateResponse:"Regenerate response",
+  cancelUpload:"Cancel",uploadCancelled:"Upload cancelled.",
+  uploadCancelError:"Could not cancel PDF processing: {error}",
+  cancellingUpload:"Cancelling PDF processing…"
 });
 Object.assign(translations.fa,{
   copyResponse:"کپی پاسخ",copied:"کپی شد!",copyFailed:"کپی پاسخ ممکن نشد.",
   responseInfo:"جزئیات پاسخ",inputTokens:"توکن‌های ورودی",outputTokens:"توکن‌های خروجی",
   totalTokens:"مجموع توکن‌ها",generationTime:"زمان تولید",notAvailable:"N/A",
-  stopGeneration:"توقف"
+  stopGeneration:"توقف",regenerateResponse:"تولید دوبارهٔ پاسخ",
+  cancelUpload:"لغو",uploadCancelled:"بارگذاری لغو شد.",
+  uploadCancelError:"لغو پردازش PDF ممکن نشد: {error}",
+  cancellingUpload:"در حال لغو پردازش PDF…"
 });
 let currentLanguage=document.documentElement.lang==='fa'?'fa':'en';
 let currentTheme=document.documentElement.dataset.theme==='light'?'light':'dark';
-let healthState='connecting',modelState='loading',modelLoadError='',savedUnavailableModel='',documentsCache=null,activeToastKey=null,activeToastValues={},uploadActive=false,latestJob=null,activeAssistantMessage=null,activeAssistantView=null,activeGeneration=null;
+let healthState='connecting',modelState='loading',modelLoadError='',savedUnavailableModel='',documentsCache=null,activeToastKey=null,activeToastValues={},uploadActive=false,uploadController=null,uploadRequestId=null,uploadJobId=null,jobPollController=null,latestJob=null,activeAssistantMessage=null,activeAssistantView=null,activeGeneration=null;
 const arabicScript=/[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/u;
 const CHAT_STORAGE_KEY='docmind.conversations.v1';
 const MODEL_STORAGE_KEY='docmind.selectedModel.v1';
@@ -63,13 +69,36 @@ function renderHealth(){const health=$('health');health.querySelector('.dot').cl
 function renderModelStatus(){const status=$('model-status'),select=$('model-select');status.classList.toggle('error',modelState==='empty'||modelState==='error');if(modelState==='loading'){status.textContent=t('modelsLoading');select.replaceChildren(new Option(t('loading'),''));return}if(modelState==='empty'){status.textContent=t('noModelsHint');select.replaceChildren(new Option(t('noModelsInstalled'),''));return}if(modelState==='error'){status.textContent=t('modelsUnavailableHint',{error:translateError(modelLoadError)});select.replaceChildren(new Option(t('modelsUnavailable'),''));return}status.textContent=savedUnavailableModel?t('savedModelUnavailable',{saved:savedUnavailableModel,model:selectedModel}):t('selectedModel',{model:selectedModel})}
 function updatePreferenceControls(){const themeButton=$('theme-toggle'),languageButton=$('language-toggle'),targetTheme=currentTheme==='dark'?'light':'dark';$('theme-icon').textContent=targetTheme==='light'?'☀':'☾';$('theme-label').textContent=t(targetTheme==='light'?'themeLight':'themeDark');themeButton.setAttribute('aria-label',t(targetTheme==='light'?'switchToLight':'switchToDark'));languageButton.textContent=currentLanguage==='en'?'FA':'EN';languageButton.setAttribute('aria-label',t(currentLanguage==='en'?'switchToPersian':'switchToEnglish'))}
 function updateFaviconForTheme(){const variant=currentTheme==='light'?'#light':'',href=`/static/favicon.svg${variant}`;$('app-favicon').href=href;$('brand-logo').src=href}
-function applyLanguage(){document.documentElement.lang=currentLanguage;document.documentElement.dir=currentLanguage==='fa'?'rtl':'ltr';document.title=t('pageTitle');document.querySelectorAll('[data-i18n]').forEach(element=>{element.textContent=t(element.dataset.i18n)});document.querySelectorAll('[data-i18n-placeholder]').forEach(element=>{element.placeholder=t(element.dataset.i18nPlaceholder)});document.querySelectorAll('[data-i18n-aria-label]').forEach(element=>{element.setAttribute('aria-label',t(element.dataset.i18nAriaLabel))});$('question').lang=currentLanguage;updatePreferenceControls();renderHealth();renderModelStatus();if(conversations.length){renderConversation();if(chatIsStreaming&&activeAssistantMessage){activeAssistantView=createMessageView(activeAssistantMessage);if(activeGeneration)activeGeneration.view=activeAssistantView;$('chat-messages').append(activeAssistantView.row);$('chat-messages').scrollTop=$('chat-messages').scrollHeight}}if(documentsCache)renderDocuments(documentsCache);if(uploadActive)$('upload').textContent=t('uploading');if(latestJob)renderJob(latestJob);if(activeToastKey)$('toast').textContent=t(activeToastKey,localizedValues(activeToastValues));if($('confirm-dialog').open)updateConfirmLanguage()}
+function applyLanguage(){
+  document.documentElement.lang=currentLanguage;
+  document.documentElement.dir=currentLanguage==='fa'?'rtl':'ltr';
+  document.title=t('pageTitle');
+  document.querySelectorAll('[data-i18n]').forEach(element=>{element.textContent=t(element.dataset.i18n)});
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(element=>{element.placeholder=t(element.dataset.i18nPlaceholder)});
+  document.querySelectorAll('[data-i18n-aria-label]').forEach(element=>{element.setAttribute('aria-label',t(element.dataset.i18nAriaLabel))});
+  renderSelectedFile();
+  $('question').lang=currentLanguage;updatePreferenceControls();renderHealth();renderModelStatus();
+  if(conversations.length){
+    renderConversation();
+    if(chatIsStreaming&&activeAssistantMessage){
+      activeAssistantView=createMessageView(activeAssistantMessage);
+      if(activeGeneration)activeGeneration.view=activeAssistantView;
+      $('chat-messages').append(activeAssistantView.row);
+      $('chat-messages').scrollTop=$('chat-messages').scrollHeight
+    }
+  }
+  if(documentsCache)renderDocuments(documentsCache);
+  if(uploadActive)$('upload').textContent=t('uploading');
+  if(latestJob)renderJob(latestJob);
+  if(activeToastKey)$('toast').textContent=t(activeToastKey,localizedValues(activeToastValues));
+  if($('confirm-dialog').open)updateConfirmLanguage()
+}
 function setTheme(theme){currentTheme=theme;document.documentElement.dataset.theme=theme;updateFaviconForTheme();try{localStorage.setItem(THEME_STORAGE_KEY,theme)}catch(error){console.error('Could not save theme preference:',error);toast('themeSaveError',{error:error.message})}updatePreferenceControls()}
 function setLanguage(language){currentLanguage=language;try{localStorage.setItem(LANGUAGE_STORAGE_KEY,language)}catch(error){console.error('Could not save language preference:',error);toast('languageSaveError',{error:error.message})}applyLanguage()}
 function translateError(message){const exact={"Only PDF files are accepted.":"onlyPdfError","The uploaded file is empty.":"emptyPdf","The uploaded file is not a valid PDF.":"invalidPdfUpload","No selectable text was found. This PDF may be scanned; OCR is not enabled in this version.":"noTextInPdf","Your knowledge base is empty. Upload a PDF first.":"emptyKnowledgeBase","No relevant context was found.":"noRelevantContext","No local Ollama models are installed. Install a model and refresh the list.":"noModelsError","Question cannot be empty.":"questionEmptyError","Document not found.":"documentNotFound","Job not found.":"jobNotFound","The model returned an empty answer after retrying without thinking.":"answerEmpty","Ollama returned an invalid model list.":"invalidModelList"};if(exact[message])return t(exact[message]);let match=message.match(/^File exceeds the (\d+) MB upload limit\.$/);if(match)return t('fileTooLarge',{limit:match[1]});match=message.match(/^Model ['“](.+?)['”] is not installed locally\..*$/);if(match)return t('invalidModel',{model:match[1]});match=message.match(/^Ollama is unavailable: (.*)$/);if(match)return t('ollamaUnavailableError',{error:match[1]});match=message.match(/^(Retrieval|Generation) failed: (.*)$/);if(match)return t(match[1]==='Retrieval'?'retrievalError':'generationError',{error:match[2]});if(message==='Failed to fetch'||message==='NetworkError when attempting to fetch resource.')return t('networkError');return message}
-function translateServerMessage(message){if(message==='Thinking did not produce an answer; generating the final response.')return t('fallbackThinking');if(message==='Extracting text from PDF…')return t('jobExtracting');if(message==='PDF indexed successfully.')return t('jobCompleted');const resume=message.match(/^Resuming: (\d+) already indexed, (\d+) remaining\.$/);if(resume)return t('jobResuming',{done:resume[1],pending:resume[2]});const indexed=message.match(/^Indexed (\d+) \/ (\d+) chunks$/);if(indexed)return t('jobIndexed',{done:indexed[1],total:indexed[2]});return translateError(message)}
+function translateServerMessage(message){if(message==='Thinking did not produce an answer; generating the final response.')return t('fallbackThinking');if(message==='Extracting text from PDF…')return t('jobExtracting');if(message==='PDF indexed successfully.')return t('jobCompleted');if(message==='Cancelling PDF processing…')return t('cancellingUpload');if(message==='PDF processing was cancelled.')return t('uploadCancelled');const resume=message.match(/^Resuming: (\d+) already indexed, (\d+) remaining\.$/);if(resume)return t('jobResuming',{done:resume[1],pending:resume[2]});const indexed=message.match(/^Indexed (\d+) \/ (\d+) chunks$/);if(indexed)return t('jobIndexed',{done:indexed[1],total:indexed[2]});return translateError(message)}
 function localizeJobMessage(message){return translateServerMessage(message)}
-function localizeJobStatus(status){const keys={queued:'jobQueued',extracting:'jobExtracting',indexing:'jobIndexing',completed:'jobCompleted',failed:'jobFailed'};return t(keys[status]||'processing')}
+function localizeJobStatus(status){const keys={queued:'jobQueued',extracting:'jobExtracting',indexing:'jobIndexing',completed:'jobCompleted',failed:'jobFailed',cancelling:'cancellingUpload',cancelled:'uploadCancelled'};return t(keys[status]||'processing')}
 function updateTextLanguage(element,text=element.value??element.textContent??''){element.lang=arabicScript.test(text)?'fa':'en'}
 let confirmContext=null;
 function updateConfirmLanguage(){if(!confirmContext)return;$('confirm-title').textContent=t(confirmContext.titleKey);$('confirm-message').textContent=t(confirmContext.messageKey,confirmContext.values)}
@@ -213,7 +242,7 @@ function createMessageView(message){
   const row=document.createElement('div');row.className=`chat-message ${message.role}`;row.dir='ltr';
   const bubble=document.createElement('div');bubble.className='chat-bubble';
   const content=document.createElement('div');content.className='chat-content';renderMessageContent(content,message);bubble.append(content);
-  let status=null,copyButton=null,infoButton=null,tooltip=null,infoContainer=null;
+  let status=null,copyButton=null,infoButton=null,regenerateButton=null,tooltip=null,infoContainer=null;
   if(message.status==='streaming'||message.status==='error'){
     status=document.createElement('div');status.className=`chat-status${message.status==='error'?' error':''}`;
     const error=(message.error||message.statusMessage||'').replace(/^Error: /,'');
@@ -237,15 +266,34 @@ function createMessageView(message){
     tooltip=document.createElement('div');tooltip.className='chat-info-tooltip';tooltip.id=`response-info-${globalThis.crypto?.randomUUID?.()||Date.now()}`;tooltip.setAttribute('role','tooltip');
     infoButton.setAttribute('aria-describedby',tooltip.id);
     infoButton.addEventListener('click',()=>{const open=infoContainer.classList.toggle('is-open');infoButton.setAttribute('aria-expanded',String(open))});
-    renderResponseInfo(tooltip,message);infoContainer.append(infoButton,tooltip);actions.append(copyButton,infoContainer);bubble.append(actions)
+    renderResponseInfo(tooltip,message);infoContainer.append(infoButton,tooltip);actions.append(copyButton,infoContainer);
+    const conversation=currentConversation(),latestAssistant=conversation?.messages.filter(item=>item.role==='assistant').at(-1);
+    if(message===latestAssistant&&message.status!=='streaming'){
+      regenerateButton=document.createElement('button');regenerateButton.type='button';regenerateButton.className='chat-action chat-regenerate';regenerateButton.textContent='↻';regenerateButton.setAttribute('aria-label',t('regenerateResponse'));regenerateButton.title=t('regenerateResponse');
+      regenerateButton.addEventListener('click',()=>regenerateResponse(message));actions.append(regenerateButton)
+    }
+    bubble.append(actions)
   }
-  row.append(bubble);return{row,bubble,content,status,copyButton,infoButton,infoContainer,tooltip}
+  row.append(bubble);return{row,bubble,content,status,copyButton,infoButton,regenerateButton,infoContainer,tooltip}
 }
 function renderConversation(){const container=$('chat-messages');container.replaceChildren();const conversation=currentConversation();if(!conversation||!conversation.messages.length){const empty=document.createElement('div');empty.className='chat-empty';empty.textContent=t('chatEmpty');container.append(empty)}else for(const message of conversation.messages)container.append(createMessageView(message).row);container.scrollTop=container.scrollHeight;renderConversationList()}
 function persistConversation(conversation){conversation.updatedAt=new Date().toISOString();conversations.sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));saveConversations();renderConversationList()}
 function titleFromQuestion(question){const title=question.replace(/\s+/gu,' ').trim(),characters=Array.from(title);return characters.length>48?`${characters.slice(0,47).join('')}…`:title}
 function updateChatControls(){const disabled=chatIsStreaming;$('chat-history').disabled=disabled;$('new-chat').disabled=disabled;$('delete-chat').disabled=disabled||!activeConversationId;$('question').disabled=disabled;$('ask').disabled=disabled||!modelsReady||!selectedModel;$('ask').hidden=disabled;$('stop-generation').hidden=!disabled;$('model-select').disabled=disabled||!modelsReady;$('refresh-models').disabled=disabled||modelsLoading}
-function setFile(f){if(!f)return;if(!f.name.toLowerCase().endsWith('.pdf')){toast('invalidPdf');return}selectedFile=f;$('filename').textContent=`${f.name} · ${(f.size/1024/1024).toFixed(1)} MB`;$('filename').classList.add('selected');$('filename').lang=arabicScript.test(f.name)?'fa':'en';$('upload').disabled=false}
+function renderSelectedFile(){
+  const filename=$('filename');
+  if(selectedFile){
+    filename.textContent=`${selectedFile.name} · ${(selectedFile.size/1024/1024).toFixed(1)} MB`;
+    filename.classList.add('selected');
+    filename.lang=arabicScript.test(selectedFile.name)?'fa':'en'
+  }else{
+    filename.textContent=t('noFile');
+    filename.classList.remove('selected');
+    filename.removeAttribute('lang')
+  }
+  $('upload').disabled=uploadActive||Boolean(uploadJobId)||!selectedFile
+}
+function setFile(f){if(!f)return;if(!f.name.toLowerCase().endsWith('.pdf')){toast('invalidPdf');return}selectedFile=f;renderSelectedFile()}
 $('file').addEventListener('change',e=>setFile(e.target.files[0]));
 const drop=$('drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');setFile(e.dataTransfer.files[0])});
 async function api(url,opts={}){const r=await fetch(url,opts);let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.detail||`Request failed (${r.status})`);return data}
@@ -256,8 +304,58 @@ async function refreshDocs(){try{documentsCache=await api('/api/documents');rend
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function health(){try{const h=await api('/api/health'),previous=healthState;healthState=h.ollama_connected?'connected':'unavailable';$('modelname').textContent=h.embedding_model;renderHealth();if(!h.ollama_connected&&previous!=='unavailable')toast('ollamaConnectionHint')}catch(error){healthState='apiUnavailable';renderHealth()}}
 function renderJob(job){const percent=job.total?Math.round(job.completed/job.total*100):0;$('percent').textContent=`${new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(percent)}%`;$('progress').style.width=`${percent}%`;$('jobtitle').textContent=localizeJobStatus(job.status);$('jobmsg').textContent=localizeJobMessage(job.message)}
-$('upload').onclick=async()=>{if(!selectedFile)return;const button=$('upload');latestJob=null;uploadActive=true;button.disabled=true;button.textContent=t('uploading');$('job').style.display='block';$('jobmsg').textContent=t('uploadingPdf');$('jobtitle').textContent=selectedFile.name;const form=new FormData();form.append('file',selectedFile);try{const job=await api('/api/upload',{method:'POST',body:form});toast('uploadReceived');pollJob(job.job_id)}catch(error){toast('requestError',{error:error.message});$('jobmsg').textContent=t('requestError',{error:error.message});button.disabled=false}finally{uploadActive=false;button.textContent=t('uploadIndex')}};
-async function pollJob(id){clearInterval(pollTimer);const poll=async()=>{try{latestJob=await api('/api/jobs/'+id);renderJob(latestJob);if(latestJob.status==='completed'||latestJob.status==='failed'){clearInterval(pollTimer);$('upload').disabled=!selectedFile;if(latestJob.status==='completed'){toast('pdfIndexed');selectedFile=null;$('filename').textContent=t('noFile');$('filename').classList.remove('selected');$('upload').disabled=true;refreshDocs()}else toast('ingestionFailed',{error:latestJob.message})}}catch(error){clearInterval(pollTimer);toast('requestError',{error:error.message})}};await poll();if(latestJob&&latestJob.status!=='completed'&&latestJob.status!=='failed')pollTimer=setInterval(poll,1300)}
+$('upload').onclick=async()=>{
+  if(!selectedFile||uploadActive||uploadJobId)return;
+  const controller=new AbortController(),form=new FormData();
+  uploadController=controller;uploadRequestId=crypto.randomUUID();latestJob=null;uploadActive=true;$('upload').disabled=true;$('upload').textContent=t('uploading');$('cancel-upload').hidden=false;
+  $('job').style.display='block';$('jobmsg').textContent=t('uploadingPdf');$('jobtitle').textContent=selectedFile.name;
+  form.append('file',selectedFile);
+  try{
+    const job=await api('/api/upload',{method:'POST',headers:{'X-Upload-ID':uploadRequestId},body:form,signal:controller.signal});
+    if(controller.signal.aborted)return;
+    uploadJobId=job.job_id;uploadRequestId=null;uploadActive=false;toast('uploadReceived');pollJob(job.job_id);
+  }catch(error){
+    if(error.name!=='AbortError'){uploadRequestId=null;toast('requestError',{error:error.message});$('jobmsg').textContent=t('requestError',{error:error.message});$('upload').disabled=!selectedFile;$('cancel-upload').hidden=true}
+  }finally{
+    if(uploadController===controller){uploadController=null;uploadActive=false;$('upload').textContent=t('uploadIndex')}
+  }
+};
+async function cancelUpload(){
+  if(!uploadActive&&!uploadJobId)return;
+  const id=uploadJobId||uploadRequestId,controller=uploadController;
+  uploadActive=false;uploadController=null;uploadRequestId=null;uploadJobId=null;clearInterval(pollTimer);pollTimer=null;
+  jobPollController?.abort();jobPollController=null;controller?.abort();
+  $('cancel-upload').hidden=true;$('job').style.display='none';$('progress').style.width='0%';$('percent').textContent='0%';$('upload').textContent=t('uploadIndex');$('upload').disabled=!selectedFile;
+  try{
+    if(id){
+      const job=await api(`/api/jobs/${encodeURIComponent(id)}`,{method:'DELETE'});
+      if(job.status==='completed'){toast('pdfIndexed');selectedFile=null;$('filename').textContent=t('noFile');$('filename').classList.remove('selected');$('upload').disabled=true;await refreshDocs();return}
+      if(job.status==='failed')throw new Error(job.message);
+    }
+    toast('uploadCancelled');
+  }catch(error){toast('uploadCancelError',{error:error.message})}
+}
+async function pollJob(id){
+  clearInterval(pollTimer);uploadJobId=id;$('cancel-upload').hidden=false;
+  const poll=async()=>{
+    const controller=new AbortController();jobPollController=controller;
+    try{
+      latestJob=await api(`/api/jobs/${encodeURIComponent(id)}`,{signal:controller.signal});renderJob(latestJob);
+      if(['completed','failed','cancelled'].includes(latestJob.status)){
+        clearInterval(pollTimer);pollTimer=null;uploadJobId=null;jobPollController=null;$('cancel-upload').hidden=true;
+        if(latestJob.status==='completed'){toast('pdfIndexed');selectedFile=null;$('filename').textContent=t('noFile');$('filename').classList.remove('selected');$('upload').disabled=true;refreshDocs()}
+        else if(latestJob.status==='failed'){toast('ingestionFailed',{error:latestJob.message});$('upload').disabled=!selectedFile}
+        else{$('upload').disabled=!selectedFile}
+      }
+    }catch(error){
+      if(error.name==='AbortError')return;
+      clearInterval(pollTimer);pollTimer=null;uploadJobId=null;$('cancel-upload').hidden=true;$('upload').disabled=!selectedFile;toast('requestError',{error:error.message})
+    }finally{if(jobPollController===controller)jobPollController=null}
+  };
+  await poll();
+  if(uploadJobId===id&&latestJob&&!['completed','failed','cancelled'].includes(latestJob.status))pollTimer=setInterval(poll,1300)
+}
+$('cancel-upload').onclick=cancelUpload;
 function beginConversation(){const conversation=createConversation();conversations.unshift(conversation);activeConversationId=conversation.id;saveConversations();renderConversation();$('question').value='';updateTextLanguage($('question'))}
 async function deleteConversation(){const conversation=currentConversation();if(!conversation)return;if(!await showConfirm('confirmDeleteChat',{title:conversation.title},'deleteChatTitle'))return;conversations=conversations.filter(item=>item.id!==conversation.id);if(!conversations.length)conversations.push(createConversation());activeConversationId=conversations[0].id;saveConversations();renderConversation()}
 function renderSources(bubble,sources){bubble.querySelector('.chat-sources')?.remove();if(!sources.length)return;const sourceList=document.createElement('div');sourceList.className='chat-sources';for(const source of sources){const chip=document.createElement('span');chip.className='chat-source';chip.dir='auto';chip.textContent=`▤ ${source.filename} · ${t('page')} ${new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(source.page)}`;updateTextLanguage(chip,chip.textContent);sourceList.append(chip)}bubble.append(sourceList)}
@@ -265,7 +363,9 @@ function historyForRequest(conversation){return conversation.messages.filter(mes
 function saveAssistantMessage(generation){
   if(generation.saved)return;
   generation.saved=true;
-  generation.conversation.messages.push({...generation.message,createdAt:new Date().toISOString()});
+  if(Number.isInteger(generation.messageIndex))generation.conversation.messages[generation.messageIndex]=generation.message;
+  else generation.conversation.messages.push(generation.message);
+  generation.message.createdAt=new Date().toISOString();
   persistConversation(generation.conversation)
 }
 function stopGeneration(){
@@ -290,12 +390,28 @@ async function askQuestion(){
   conversation.messages.push(userMessage);
   if(!conversation.messages.some(message=>message.role==='user'&&message!==userMessage))conversation.title=titleFromQuestion(question);
   persistConversation(conversation);renderConversation();
+  $('question').value='';updateTextLanguage($('question'));
+  await generateResponse(question,conversation,history);
+}
+async function regenerateResponse(message){
+  if(chatIsStreaming||!modelsReady||!selectedModel)return;
+  const conversation=currentConversation(),messageIndex=conversation?.messages.indexOf(message)??-1;
+  if(messageIndex<0)return;
+  let userIndex=messageIndex-1;
+  while(userIndex>=0&&conversation.messages[userIndex].role!=='user')userIndex--;
+  if(userIndex<0)return;
+  const history=historyForRequest({messages:conversation.messages.slice(0,userIndex)});
+  await generateResponse(conversation.messages[userIndex].content,conversation,history,messageIndex);
+}
+async function generateResponse(question,conversation,history,messageIndex=null){
   const assistantMessage={role:'assistant',content:'',sources:[],status:'streaming',statusMessageKey:'searchingDocuments'};
-  const generation={id:Symbol('generation'),controller:new AbortController(),conversation,message:assistantMessage,reader:null,view:null,startedAt:null,stopped:false,saved:false};
+  const generation={id:Symbol('generation'),controller:new AbortController(),conversation,message:assistantMessage,messageIndex,reader:null,view:null,startedAt:null,stopped:false,saved:false};
+  if(Number.isInteger(messageIndex))conversation.messages[messageIndex]=assistantMessage;
   activeGeneration=generation;activeAssistantMessage=assistantMessage;
   activeAssistantView=createMessageView(assistantMessage);generation.view=activeAssistantView;
-  $('chat-messages').append(activeAssistantView.row);$('chat-messages').scrollTop=$('chat-messages').scrollHeight;
-  $('question').value='';updateTextLanguage($('question'));
+  if(!Number.isInteger(messageIndex))$('chat-messages').append(activeAssistantView.row);
+  else $('chat-messages').children[messageIndex]?.replaceWith(activeAssistantView.row);
+  $('chat-messages').scrollTop=$('chat-messages').scrollHeight;
   chatIsStreaming=true;updateChatControls();$('ask').textContent=t('thinking');
   let finished=false;
   try{
@@ -333,13 +449,13 @@ async function askQuestion(){
       if(!generation.stopped&&!finished)throw new Error(t('streamEnded'));
     }finally{generation.reader=null;reader.releaseLock()}
     if(generation.stopped)return;
-    assistantMessage.status='complete';saveAssistantMessage(generation);
+    assistantMessage.status='complete';saveAssistantMessage(generation);renderConversation()
   }catch(error){
     if(generation.stopped||error.name==='AbortError')return;
     assistantMessage.status='error';assistantMessage.error=error.message;
     const failedView=createMessageView(assistantMessage);generation.view.row.replaceWith(failedView.row);generation.view=failedView;
     if(activeGeneration===generation)activeAssistantView=failedView;
-    saveAssistantMessage(generation)
+    saveAssistantMessage(generation);renderConversation()
   }finally{
     if(activeGeneration===generation){chatIsStreaming=false;activeGeneration=null;activeAssistantMessage=null;activeAssistantView=null;updateChatControls();$('ask').textContent=t('send');$('question').focus()}
   }

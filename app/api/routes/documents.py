@@ -1,10 +1,19 @@
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    File,
+    Header,
+    HTTPException,
+    UploadFile,
+)
 
 from app.schemas.documents import (
+    CancelIngestionResponse,
     DeleteDocumentResponse,
     DocumentListResponse,
     IngestionJob,
@@ -12,6 +21,7 @@ from app.schemas.documents import (
 from app.services.documents import save_pdf_upload
 from app.services.ingestion import (
     get_ingestion_job,
+    request_upload_cancel,
     run_ingestion,
 )
 from app.services.knowledge_base import delete_document, list_documents
@@ -27,8 +37,12 @@ router = APIRouter()
 async def upload_pdf(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    upload_id: uuid.UUID | None = Header(default=None, alias="X-Upload-ID"),
 ) -> IngestionJob:
-    destination, job = await save_pdf_upload(file)
+    destination, job = await save_pdf_upload(
+        file,
+        str(upload_id) if upload_id else None,
+    )
     background_tasks.add_task(
         run_ingestion,
         job["job_id"],
@@ -49,6 +63,16 @@ def get_job(job_id: str) -> IngestionJob:
     if not job:
         raise HTTPException(status_code=404, detail="Job not found.")
     return IngestionJob(**job)
+
+
+@router.delete(
+    "/api/jobs/{job_id}",
+    response_model=CancelIngestionResponse,
+    response_model_exclude_unset=True,
+)
+def cancel_job(job_id: uuid.UUID) -> CancelIngestionResponse:
+    cancellation = request_upload_cancel(str(job_id))
+    return CancelIngestionResponse(**cancellation)
 
 
 @router.get("/api/documents", response_model=DocumentListResponse)

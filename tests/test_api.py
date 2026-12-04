@@ -61,6 +61,135 @@ def test_pdf_upload_is_indexed(
     assert str(tmp_path / "uploads") in metadata["source_path"]
 
 
+def test_cancelled_ingestion_removes_only_its_new_chunks(
+    isolated_collection,
+    monkeypatch,
+    tmp_path,
+):
+    from app.services import ingestion
+
+    isolated_collection.upsert(
+        ids=["sample:0"],
+        documents=["Previously indexed text"],
+        embeddings=[[0.1, 0.2]],
+        metadatas=[{
+            "source": "sample.pdf",
+            "source_path": str(tmp_path / "existing.pdf"),
+            "file_hash": "sample",
+            "global_chunk_index": 0,
+            "page": 1,
+            "page_chunk_index": 0,
+        }],
+    )
+    pdf_path = tmp_path / "cancelled.pdf"
+    pdf_path.write_bytes(b"%PDF-")
+    job = ingestion.create_ingestion_job("sample.pdf", "sample")
+    chunks = [
+        {
+            "global_chunk_index": index,
+            "text": f"chunk {index}",
+            "page": 1,
+            "page_chunk_index": index,
+        }
+        for index in range(3)
+    ]
+    monkeypatch.setattr(ingestion, "extract_pdf_chunks", lambda path: chunks)
+    monkeypatch.setattr(ingestion, "embed_texts", lambda texts: [[0.3, 0.4] for _ in texts])
+    monkeypatch.setattr(ingestion, "EMBED_BATCH_SIZE", 1)
+    original_upsert = isolated_collection.upsert
+
+    def upsert_then_cancel(**kwargs):
+        original_upsert(**kwargs)
+        ingestion.request_ingestion_cancel(job["job_id"])
+
+    monkeypatch.setattr(isolated_collection, "upsert", upsert_then_cancel)
+    ingestion.run_ingestion(job["job_id"], pdf_path, "sample.pdf", "sample")
+
+    assert ingestion.get_ingestion_job(job["job_id"])["status"] == "cancelled"
+    assert isolated_collection.get()["ids"] == ["sample:0"]
+    assert pdf_path.exists() is False
+
+
+def test_job_cancellation_endpoint_marks_active_job(client):
+    from app.services.ingestion import create_ingestion_job
+
+    job = create_ingestion_job("sample.pdf", "sample")
+    response = client.delete(f"/api/jobs/{job['job_id']}")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "cancelling"
+
+
+def test_upload_cancelled_before_processing_leaves_no_file(
+    client,
+    isolated_collection,
+    sample_pdf_bytes,
+):
+    import uuid
+
+    from app.services.documents import UPLOAD_DIR
+
+    upload_id = str(uuid.uuid4())
+    cancellation = client.delete(f"/api/jobs/{upload_id}")
+    assert cancellation.status_code == 200
+    assert cancellation.json()["status"] == "cancelling"
+
+    response = client.post(
+        "/api/upload",
+        headers={"X-Upload-ID": upload_id},
+        files={"file": ("sample.pdf", sample_pdf_bytes, "application/pdf")},
+    )
+
+    assert response.status_code == 409
+    assert list(UPLOAD_DIR.iterdir()) == []
+
+
+def test_interrupted_upload_removes_partial_file(isolated_collection):
+    import asyncio
+
+    from app.services.documents import UPLOAD_DIR, save_pdf_upload
+
+    class InterruptedUpload:
+        filename = "interrupted.pdf"
+
+        def __init__(self):
+            self.read_count = 0
+
+        async def read(self, size):
+            self.read_count += 1
+            if self.read_count == 1:
+                return b"%PDF-partial"
+            raise asyncio.CancelledError
+
+        async def close(self):
+            pass
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(save_pdf_upload(InterruptedUpload()))
+
+    assert list(UPLOAD_DIR.iterdir()) == []
+
+
+def test_cancelled_upload_close_removes_saved_file(isolated_collection):
+    import asyncio
+
+    from app.services.documents import UPLOAD_DIR, save_pdf_upload
+
+    class CancelledCloseUpload:
+        filename = "interrupted.pdf"
+
+        async def read(self, size):
+            return b""
+
+        async def close(self):
+            raise asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(save_pdf_upload(CancelledCloseUpload()))
+
+    assert list(UPLOAD_DIR.iterdir()) == []
+
+
 @pytest.mark.parametrize(
     ("filename", "content", "error"),
     [

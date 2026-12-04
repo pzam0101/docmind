@@ -62,9 +62,15 @@ html[dir="rtl"] .confirm-actions{justify-content:flex-start}
 .chat-info-tooltip div+div{margin-top:4px}
 .chat-info-tooltip span:last-child{font-variant-numeric:tabular-nums}
 .stop-button{border:1px solid #663944;background:#2c1822;color:#ff9ba5}
+:root:not([data-theme="light"]) .stop-button{border-color:#a83242;background:#7d1f2c;color:#fff}
+:root:not([data-theme="light"]) .stop-button:hover{border-color:#d94b5b;background:#962b39;color:#fff}
+:root:not([data-theme="light"]) .stop-button:active{background:#681823}
+:root:not([data-theme="light"]) .stop-button:disabled{opacity:.55;cursor:not-allowed}
 :root[data-theme="light"] .chat-action{background:#fff}
 :root[data-theme="light"] .chat-info-tooltip{background:#fff;box-shadow:0 10px 30px #18283d24}
 :root[data-theme="light"] .stop-button{background:#fff0f1;color:#a73545;border-color:#edb8bf}
+.upload-controls{display:flex;align-items:center;gap:8px}
+.upload-cancel[hidden]{display:none}
 :root{
   --bg:#0d1422;
   --panel:#141e2e;
@@ -147,6 +153,8 @@ button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px sol
   .chat-messages{min-height:260px;max-height:58vh;padding:12px}
 }
 @media(max-width:460px){
+  .upload-controls{width:100%}
+  .upload-controls .btn{flex:1}
   .hero{padding:22px 18px}
   .hero h2{font-size:34px}
   .panel-head{align-items:flex-start}

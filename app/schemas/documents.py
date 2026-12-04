@@ -9,12 +9,25 @@ class IngestionJob(BaseModel):
     job_id: str
     filename: str
     file_hash: str
-    status: Literal["queued", "extracting", "indexing", "completed", "failed"]
+    status: Literal[
+        "queued",
+        "extracting",
+        "indexing",
+        "completed",
+        "failed",
+        "cancelling",
+        "cancelled",
+    ]
     completed: int
     total: int
     message: str
     created_at: str
     error: str | None = None
+
+
+class CancelIngestionResponse(BaseModel):
+    job_id: str
+    status: Literal["cancelling", "cancelled", "completed", "failed"]
 
 
 class DocumentSummary(BaseModel):
