@@ -31,6 +31,13 @@ def test_application_imports_and_startup(client):
     favicon = client.get("/static/favicon.svg")
     assert favicon.status_code == 200
     assert favicon.headers["content-type"] == "image/svg+xml"
+    for path, content_type in (
+        ("/static/css/style.css", "text/css"),
+        ("/static/js/app.js", "javascript"),
+    ):
+        asset = client.get(path)
+        assert asset.status_code == 200
+        assert content_type in asset.headers["content-type"]
     assert client.get("/api/health").json()["collection_count"] == 0
 
 
