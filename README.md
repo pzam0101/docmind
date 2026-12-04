@@ -32,6 +32,7 @@
 - [Usage Guide](#usage-guide)
 - [Configuration](#configuration)
 - [Technology Stack](#technology-stack)
+- [Testing](#testing)
 - [Current Limitations](#current-limitations)
 - [Roadmap](#roadmap)
 - [License](#license)
@@ -259,6 +260,17 @@ Chat history, selected chat model, theme, and language preferences use browser L
 
 Python dependency ranges are maintained in [`requirements.txt`](requirements.txt).
 
+## Testing
+
+The lightweight pytest suite uses FastAPI's `TestClient`, mocks Ollama requests, and uses temporary ChromaDB storage without changing the project's `chroma_db/` or `uploads/`.
+
+Install the development test dependency and run the suite:
+
+```bash
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/pytest -v
+```
+
 ## Current Limitations
 
 - Only PDF files are accepted.
@@ -267,8 +279,6 @@ Python dependency ranges are maintained in [`requirements.txt`](requirements.txt
 - Chat history is stored in the browser's LocalStorage. It is not synchronized between browsers or devices and may be cleared by browser settings.
 - The application has no built-in authentication or authorization.
 - CPU-only inference works with Ollama, but latency and usable model size depend on the machine.
-- Privacy depends on the configured Ollama host and deployment; a remote Ollama service receives the content sent to it for embedding or generation.
-- No license file is currently included in the repository.
 
 ## Roadmap
 
@@ -282,6 +292,6 @@ The following are potential future improvements, not features currently provided
 
 ## License
 
-DocMind is open-source software licensed under the [Apache License, Version 2.0](LICENSE). You are free to use, modify, and redistribute DocMind, including for commercial purposes, subject to the terms and conditions of that license.
+DocMind is open-source software licensed under the [MIT License](LICENSE). You are free to use, modify, and redistribute DocMind, including for commercial purposes, subject to the terms and conditions of the MIT License.
 
 The project license applies to DocMind itself; it does not automatically apply to third-party dependencies, AI models, or external datasets. Those may be subject to separate license terms.

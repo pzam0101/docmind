@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import chromadb
+import fitz
+import ollama
+import pytest
+from fastapi.testclient import TestClient
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+_ORIGINAL_CHROMA_PATH = os.environ.get("CHROMA_PATH")
+_TEST_STORAGE = tempfile.TemporaryDirectory(prefix="docmind-pytest-")
+os.environ["CHROMA_PATH"] = str(Path(_TEST_STORAGE.name) / "default-chroma")
+
+
+@pytest.fixture
+def isolated_collection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from app.api.routes import system
+    from app.services import (
+        documents,
+        ingestion,
+        knowledge_base,
+        rag,
+        vector_store,
+    )
+
+    client = chromadb.PersistentClient(path=str(tmp_path / "chroma"))
+    collection = client.get_or_create_collection("pytest-documents")
+
+    for service in (documents, ingestion, knowledge_base, rag, system, vector_store):
+        monkeypatch.setattr(service, "collection", collection)
+
+    upload_directory = tmp_path / "uploads"
+    upload_directory.mkdir()
+    monkeypatch.setattr(documents, "UPLOAD_DIR", upload_directory)
+    monkeypatch.setattr(ingestion, "jobs", {})
+    return collection
+
+
+@pytest.fixture
+def mock_ollama(monkeypatch: pytest.MonkeyPatch):
+    def list_models():
+        return SimpleNamespace(
+            models=[SimpleNamespace(model="mock-model")]
+        )
+
+    def embed_texts(model: str, input: list[str]):
+        return {"embeddings": [[0.1, 0.2] for _ in input]}
+
+    def chat(model: str, messages: list[dict], stream: bool = False, **kwargs):
+        chunk = SimpleNamespace(
+            message=SimpleNamespace(
+                content="Mock answer grounded in [sample.pdf, page 1]."
+            )
+        )
+        return iter([chunk]) if stream else chunk
+
+    monkeypatch.setattr(ollama, "list", list_models)
+    monkeypatch.setattr(ollama, "embed", embed_texts)
+    monkeypatch.setattr(ollama, "chat", chat)
+
+
+@pytest.fixture
+def client(isolated_collection, mock_ollama):
+    from main import app
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def sample_pdf_bytes() -> bytes:
+    pdf = fitz.open()
+    page = pdf.new_page()
+    page.insert_text((72, 72), "DocMind test PDF with selectable text.")
+    content = pdf.tobytes()
+    pdf.close()
+    return content
+
+
+def pytest_unconfigure(config):
+    _TEST_STORAGE.cleanup()
+    if _ORIGINAL_CHROMA_PATH is None:
+        os.environ.pop("CHROMA_PATH", None)
+    else:
+        os.environ["CHROMA_PATH"] = _ORIGINAL_CHROMA_PATH
