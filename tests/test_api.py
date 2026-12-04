@@ -28,7 +28,9 @@ def test_application_imports_and_startup(client):
     assert app.title == "DocMind"
     assert "/api/ask" in app.openapi()["paths"]
     assert client.get("/").status_code == 200
-    assert client.get("/static/favicon.svg").status_code == 200
+    favicon = client.get("/static/favicon.svg")
+    assert favicon.status_code == 200
+    assert favicon.headers["content-type"] == "image/svg+xml"
     assert client.get("/api/health").json()["collection_count"] == 0
 
 
