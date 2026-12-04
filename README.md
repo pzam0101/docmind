@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Documents-PDF--only-bb7a24" alt="PDF only">
 </p>
 
-DocMind is a self-hostable web application for searching and asking questions about text-based PDF documents. It extracts and chunks PDF text, creates embeddings through Ollama, stores those chunks in ChromaDB, and uses retrieved passages as context for answers from an Ollama chat model.
+DocMind is a self-hostable, AI-powered document assistant that transforms text-based PDF documents into searchable knowledge. It extracts and chunks document content, generates embeddings using BGE-M3, and stores them in ChromaDB for persistent semantic search. When users ask questions, DocMind retrieves relevant passages from the knowledge base and uses them as context to generate accurate, document-grounded answers through an integrated chat model.
 
 ## Contents
 
