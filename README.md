@@ -8,9 +8,11 @@
   Simple / Private / Local
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/Privacy-Local-168b70" alt="Local">
-  <img src="https://img.shields.io/badge/Hardware-CPU--capable-4267a5" alt="CPU capable">
-  <img src="https://img.shields.io/badge/Documents-PDF--only-bb7a24" alt="PDF only">
+  <img src="https://img.shields.io/badge/AI- Powered-7c3aed" alt="AI Powered">
+  <img src="https://img.shields.io/badge/Privacy-Local-168b70" alt="Privacy Local">
+  <img src="https://img.shields.io/badge/Hardware-CPU--Friendly-4267a5" alt="CPU Friendly">
+  <img src="https://img.shields.io/badge/Format-PDF--Only-bb7a24" alt="PDF Only">
+  <img src="https://img.shields.io/badge/RAG-Enabled-0e7490" alt="RAG Enabled">
 </p>
 
 DocMind is a self-hostable, AI-powered document assistant that transforms text-based PDF documents into searchable knowledge. It extracts and chunks document content, generates embeddings using BGE-M3, and stores them in ChromaDB for persistent semantic search. When users ask questions, DocMind retrieves relevant passages from the knowledge base and uses them as context to generate accurate, document-grounded answers through an integrated chat model.
