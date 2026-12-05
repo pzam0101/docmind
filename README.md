@@ -79,7 +79,7 @@ _Book example: an answer about Alice in Wonderland with citations to the indexed
 ### Prerequisites
 
 - Python **3.11 or newer** is the recommended installation target. The repository does not declare a formal `requires-python` minimum; dependency versions in `requirements.txt` are unpinned.
-- [Ollama](https://ollama.com/) installed and reachable by the application.
+- [Ollama](https://ollama.com/download/) installed and reachable by the application.
 - A modern browser with JavaScript and LocalStorage enabled.
 
 The default embedding model is `bge-m3`; the default chat model is `qwen3.5:0.8b`. Pull both into the Ollama service that DocMind will use:
@@ -94,7 +94,14 @@ If Ollama is not already running as a service, start it in a separate terminal w
 
 ### Linux and macOS
 
-Run these commands from the project root:
+Clone the repository, then change into its directory:
+
+```bash
+git clone https://github.com/pzam0101/docmind.git
+cd docmind
+```
+
+Run the remaining commands from the repository root:
 
 ```bash
 python3 -m venv .venv
@@ -103,7 +110,7 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-If you want to override the defaults, copy `.env.example` and export its values in the shell before starting DocMind:
+Optional: DocMind works out of the box with its default configuration. If you want to customize settings, copy .env.example to .env, update the desired values, and load them before starting DocMind.
 
 ```bash
 cp .env.example .env
@@ -136,13 +143,20 @@ Open <http://127.0.0.1:8000>. FastAPI's interactive API documentation is at <htt
 
 The Python application uses standard Python packages and project-relative paths. The repository does not include Windows-specific CI or a Windows test matrix, so Windows installation is documented but not independently verified here. Use Python 3.11 or newer and install an Ollama version supported on your Windows system.
 
-1. Install Python 3.11 or newer and Ollama for Windows. Open PowerShell and confirm Python is available:
+1. Install Git, Python 3.11 or newer, and Ollama for Windows. Open PowerShell and clone the repository:
+
+   ```powershell
+   git clone https://github.com/pzam0101/docmind.git
+   Set-Location docmind
+   ```
+
+2. Confirm Python is available:
 
    ```powershell
    py -3 --version
    ```
 
-2. From the project root, create a virtual environment and install the dependencies:
+3. From the project root, create a virtual environment and install the dependencies:
 
    ```powershell
    py -3 -m venv .venv
@@ -153,7 +167,7 @@ The Python application uses standard Python packages and project-relative paths.
 
    Confirm the created environment reports Python 3.11 or newer.
 
-3. Start or verify Ollama, then download the default models:
+4. Start or verify Ollama, then download the default models:
 
    ```powershell
    ollama pull bge-m3
@@ -163,7 +177,7 @@ The Python application uses standard Python packages and project-relative paths.
 
    If Ollama is not already running, start `ollama serve` in another PowerShell window.
 
-4. Defaults work without a `.env` file. To set overrides, use PowerShell environment variables in the same window that will run DocMind. For example:
+5. Optional – Custom Configuration: DocMind works out of the box using its default settings. If you want to override them, you can set environment variables in PowerShell before launching DocMind. These settings apply only to the current PowerShell session.
 
    ```powershell
    $env:CHROMA_PATH = (Join-Path $PWD "chroma_db")
@@ -174,7 +188,7 @@ The Python application uses standard Python packages and project-relative paths.
    $env:OLLAMA_HOST = "http://localhost:11434"
    ```
 
-5. Start the server from the project root:
+6. Start the server from the project root:
 
    ```powershell
    .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
