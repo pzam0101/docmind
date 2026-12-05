@@ -7,8 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import chromadb
-import fitz
 import ollama
+import pymupdf
 import pytest
 from fastapi.testclient import TestClient
 
@@ -41,7 +41,10 @@ def isolated_collection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     upload_directory.mkdir()
     monkeypatch.setattr(documents, "UPLOAD_DIR", upload_directory)
     monkeypatch.setattr(ingestion, "jobs", {})
-    return collection
+    try:
+        yield collection
+    finally:
+        client._system.stop()
 
 
 @pytest.fixture
@@ -96,16 +99,19 @@ def mock_ollama(monkeypatch: pytest.MonkeyPatch):
 
 
 @pytest.fixture
-def client(isolated_collection, mock_ollama):
+def client(isolated_collection, mock_ollama, monkeypatch: pytest.MonkeyPatch):
+    from app import main
+
     from main import app
 
+    monkeypatch.setattr(main, "check_windows_vc_runtime", lambda: None)
     with TestClient(app) as test_client:
         yield test_client
 
 
 @pytest.fixture
 def sample_pdf_bytes() -> bytes:
-    pdf = fitz.open()
+    pdf = pymupdf.open()
     page = pdf.new_page()
     page.insert_text((72, 72), "DocMind test PDF with selectable text.")
     content = pdf.tobytes()
@@ -114,6 +120,9 @@ def sample_pdf_bytes() -> bytes:
 
 
 def pytest_unconfigure(config):
+    vector_store = sys.modules.get("app.services.vector_store")
+    if vector_store is not None:
+        vector_store.client._system.stop()
     _TEST_STORAGE.cleanup()
     if _ORIGINAL_CHROMA_PATH is None:
         os.environ.pop("CHROMA_PATH", None)

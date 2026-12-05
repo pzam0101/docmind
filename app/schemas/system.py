@@ -6,9 +6,11 @@ from pydantic import BaseModel
 
 
 class HealthResponse(BaseModel):
-    status: Literal["ok"]
+    status: Literal["ok", "degraded"]
     ollama_connected: bool
     ollama_error: str | None
+    embedding_model_available: bool | None
+    llm_model_available: bool | None
     embedding_model: str
     llm_model: str
     collection: str

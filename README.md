@@ -141,19 +141,20 @@ Open <http://127.0.0.1:8000>. FastAPI's interactive API documentation is at <htt
 
 ## Windows installation
 
-The Python application uses standard Python packages and project-relative paths. The repository does not include Windows-specific CI or a Windows test matrix, so Windows installation is documented but not independently verified here. Use Python 3.11 or newer and install an Ollama version supported on your Windows system.
+The Python application uses cross-platform Python packages and project-relative paths. Windows startup checks the installed Visual C++ runtime before ChromaDB begins work and reports an actionable error if it is too old. Use 64-bit Python 3.11 or newer and an Ollama version supported on your Windows system.
 
-1. Install Git, Python 3.11 or newer, and Ollama for Windows. Open PowerShell and clone the repository:
+1. Install Git, 64-bit Python 3.11 or newer, Ollama for Windows, and the latest Microsoft Visual C++ 2015-2022 Redistributable (x64). ChromaDB's native vector index depends on this runtime; versions older than 14.44.35211 can terminate Python during vector writes. Install or update it from <https://aka.ms/vs/17/release/vc_redist.x64.exe>, restart Windows if the installer requests it, then restart any open terminals. Open PowerShell and clone the repository:
 
    ```powershell
    git clone https://github.com/pzam0101/docmind.git
    Set-Location docmind
    ```
 
-2. Confirm Python is available:
+2. Confirm Python is available and 64-bit:
 
    ```powershell
    py -3 --version
+   py -3 -c "import struct; print(struct.calcsize('P') * 8)"
    ```
 
 3. From the project root, create a virtual environment and install the dependencies:
@@ -165,7 +166,7 @@ The Python application uses standard Python packages and project-relative paths.
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
 
-   Confirm the created environment reports Python 3.11 or newer.
+   Confirm the created environment reports Python 3.11 or newer and the architecture check prints `64`.
 
 4. Start or verify Ollama, then download the default models:
 
@@ -240,7 +241,7 @@ DocMind is a small FastAPI application with a plain HTML/CSS/JavaScript frontend
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/api/health` | Report Ollama connectivity and ChromaDB collection status |
+| `GET` | `/api/health` | Report Ollama connectivity, configured model availability, and ChromaDB collection status |
 | `GET` | `/api/models` | List models available from Ollama |
 | `POST` | `/api/upload` | Upload a PDF and start background indexing |
 | `GET` | `/api/jobs/{job_id}` | Read indexing progress |

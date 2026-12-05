@@ -41,6 +41,90 @@ def test_application_imports_and_startup(client):
     assert client.get("/api/health").json()["collection_count"] == 0
 
 
+def test_health_reports_missing_configured_models(client):
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "degraded"
+    assert payload["ollama_connected"] is True
+    assert payload["embedding_model_available"] is False
+    assert payload["llm_model_available"] is False
+    assert "bge-m3" in payload["ollama_error"]
+
+
+def test_health_accepts_ollama_default_tag_for_embedding_model(
+    client,
+    monkeypatch,
+):
+    from types import SimpleNamespace
+
+    from app.api.routes import system
+
+    monkeypatch.setattr(
+        system.ollama,
+        "list",
+        lambda: SimpleNamespace(models=[
+            SimpleNamespace(model="bge-m3:latest"),
+            SimpleNamespace(model="qwen3.5:0.8b"),
+        ]),
+    )
+
+    payload = client.get("/api/health").json()
+
+    assert payload["status"] == "ok"
+    assert payload["embedding_model_available"] is True
+    assert payload["llm_model_available"] is True
+    assert payload["ollama_error"] is None
+
+
+def test_health_reports_ollama_connection_failure(
+    client,
+    monkeypatch,
+):
+    from app.api.routes import system
+
+    def fail_list():
+        raise RuntimeError("Ollama is unavailable")
+
+    monkeypatch.setattr(system.ollama, "list", fail_list)
+
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "degraded"
+    assert payload["ollama_connected"] is False
+    assert payload["embedding_model_available"] is None
+    assert payload["llm_model_available"] is None
+    assert payload["ollama_error"] == "Ollama is unavailable"
+
+
+def test_model_list_reports_ollama_connection_failure(client, monkeypatch):
+    import ollama
+
+    def fail_list():
+        raise RuntimeError("Ollama is unavailable")
+
+    monkeypatch.setattr(ollama, "list", fail_list)
+
+    response = client.get("/api/models")
+
+    assert response.status_code == 503
+    assert "Ollama is unavailable" in response.json()["detail"]
+
+
+def test_uninstalled_chat_model_returns_actionable_error(client):
+    response = client.post(
+        "/api/ask",
+        json={"question": "Explain the document", "model": "missing-model"},
+    )
+
+    assert response.status_code == 400
+    assert "missing-model" in response.json()["detail"]
+    assert "not installed locally" in response.json()["detail"]
+
+
 def test_pdf_upload_is_indexed(
     client,
     isolated_collection,
@@ -287,6 +371,45 @@ def test_streaming_response_emits_sources_tokens_usage_and_done(
     assert events[-1]["type"] == "done"
     assert mock_ollama["stream_closed"] == 1
     assert mock_ollama["client_closed"] == 1
+
+
+def test_persian_context_and_stream_preserve_unicode(
+    client,
+    isolated_collection,
+    monkeypatch,
+):
+    from app.api.routes import chat
+
+    isolated_collection.upsert(
+        ids=["persian:0"],
+        documents=["این سند دربارهٔ پردازش زبان فارسی است."],
+        embeddings=[[0.1, 0.2]],
+        metadatas=[{
+            "source": "گزارش.pdf",
+            "page": 2,
+            "file_hash": "persian",
+            "global_chunk_index": 0,
+        }],
+    )
+
+    async def stream_persian_answer(model, messages):
+        assert "پردازش زبان فارسی" in messages[0]["content"]
+        yield {"type": "token", "text": "پاسخ فارسی"}
+        yield {"type": "done"}
+
+    monkeypatch.setattr(chat, "stream_answer", stream_persian_answer)
+    response = client.post(
+        "/api/ask/stream",
+        json={
+            "question": "این سند دربارهٔ چیست؟",
+            "top_k": 1,
+            "model": "mock-model",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "پاسخ فارسی" in response.text
+    assert "گزارش.pdf" in response.text
 
 
 def test_non_streaming_response_includes_actual_usage_and_duration(

@@ -10,6 +10,12 @@ def test_split_text_uses_configured_overlap():
     ]
 
 
+def test_split_text_preserves_persian_unicode():
+    text = "DocMind از متن فارسی پشتیبانی می‌کند."
+
+    assert split_text(text, size=len(text), overlap=0) == [text]
+
+
 def test_pdf_text_extraction_preserves_page_metadata(
     tmp_path: Path,
     sample_pdf_bytes: bytes,

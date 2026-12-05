@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-import fitz
+import pymupdf
 
 from app.core.config import CHUNK_OVERLAP, CHUNK_SIZE
 
@@ -44,7 +44,7 @@ def split_text(
 def extract_pdf_chunks(pdf_path: Path) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     global_index = 0
-    with fitz.open(pdf_path) as pdf:
+    with pymupdf.open(pdf_path) as pdf:
         for page_number, page in enumerate(pdf, start=1):
             page_text = page.get_text("text")
             for page_chunk_index, chunk in enumerate(split_text(page_text)):
