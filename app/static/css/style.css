@@ -269,3 +269,9 @@ button:focus-visible,select:focus-visible{
 .step-title{
   font-size:13px;
 }
+.thinking-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding-inline:11px;white-space:nowrap}
+.thinking-toggle.is-enabled{background:var(--accent);border-color:var(--accent);color:#111a2a;box-shadow:0 0 0 2px var(--focus-glow)}
+.thinking-toggle.is-enabled:hover{background:#bac4ff;border-color:#bac4ff}
+.thinking-details{margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--muted);font-size:12px}
+.thinking-details summary{cursor:pointer;font-weight:650}
+.thinking-content{margin-top:7px;max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text);font-size:12px}

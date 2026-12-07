@@ -17,6 +17,7 @@ class AskRequest(BaseModel):
     top_k: int = Field(default=TOP_K, ge=1, le=20)
     history: list[ChatMessage] = Field(default_factory=list, max_length=12)
     model: str | None = Field(default=None, min_length=1, max_length=200)
+    thinking: bool = True
 
 
 class SourceReference(BaseModel):

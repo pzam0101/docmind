@@ -64,12 +64,14 @@ def _prompt_char_count(messages: list[dict[str, str]]) -> int:
 def generate_answer(
     model: str,
     messages: list[dict[str, str]],
+    thinking: bool,
 ) -> tuple[str, dict[str, Any]]:
     started_at = time.perf_counter()
     options = {**GENERATION_OPTIONS, "num_predict": GENERATION_MAX_TOKENS}
     logger.info(
-        "Starting Ollama generation model=%s think=False options=%s prompt_chars=%s",
+        "Starting Ollama generation model=%s think=%s options=%s prompt_chars=%s",
         model,
+        thinking,
         options,
         _prompt_char_count(messages),
     )
@@ -77,7 +79,7 @@ def generate_answer(
         response = ollama.chat(
             model=model,
             messages=messages,
-            think=False,
+            think=thinking,
             stream=False,
             options=options,
         )
@@ -119,6 +121,7 @@ def generate_answer(
 async def stream_answer(
     model: str,
     messages: list[dict[str, str]],
+    thinking: bool,
 ) -> AsyncIterator[dict[str, Any]]:
     started_at = time.perf_counter()
     input_tokens: int | None = None
@@ -131,9 +134,10 @@ async def stream_answer(
     options = {**GENERATION_OPTIONS, "num_predict": GENERATION_MAX_TOKENS}
     timeout = OLLAMA_STREAM_TIMEOUT_SECONDS or None
     logger.info(
-        "Starting Ollama stream model=%s think=False options=%s "
+        "Starting Ollama stream model=%s think=%s options=%s "
         "timeout_seconds=%s prompt_chars=%s",
         model,
+        thinking,
         options,
         timeout if timeout is not None else "disabled",
         _prompt_char_count(messages),
@@ -143,7 +147,7 @@ async def stream_answer(
         stream = await client.chat(
             model=model,
             messages=messages,
-            think=False,
+            think=thinking,
             stream=True,
             options=options,
         )
@@ -155,6 +159,9 @@ async def stream_answer(
             if getattr(chunk, "done", None) is True:
                 done_received = True
                 done_reason = getattr(chunk, "done_reason", None)
+            thinking_content = getattr(chunk.message, "thinking", None) or ""
+            if thinking_content:
+                yield {"type": "thinking", "text": thinking_content}
             content = getattr(chunk.message, "content", None) or ""
             if content:
                 answer_parts.append(content)

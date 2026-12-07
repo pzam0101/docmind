@@ -20,9 +20,10 @@ def _chunk(
     done_reason: str | None = None,
     prompt_eval_count: int | None = None,
     eval_count: int | None = None,
+    thinking: str = "",
 ):
     return SimpleNamespace(
-        message=SimpleNamespace(content=content),
+        message=SimpleNamespace(content=content, thinking=thinking),
         done=done,
         done_reason=done_reason,
         prompt_eval_count=prompt_eval_count,
@@ -58,13 +59,14 @@ def _mock_stream_client(monkeypatch, chunks):
     return state
 
 
-def _collect_stream(model: str = "mock-qwen"):
+def _collect_stream(model: str = "mock-qwen", thinking: bool = True):
     async def collect():
         return [
             event
             async for event in stream_answer(
                 model,
                 [{"role": "user", "content": "question"}],
+                thinking,
             )
         ]
 
@@ -96,7 +98,7 @@ def test_stream_consumes_long_output_and_ignores_empty_chunks(monkeypatch):
     assert events[-1]["type"] == "done"
     metadata = next(event for event in events if event["type"] == "metadata")
     assert metadata["output_tokens"] == 1200
-    assert state["calls"][0]["think"] is False
+    assert state["calls"][0]["think"] is True
     assert state["calls"][0]["options"] == {
         **GENERATION_OPTIONS,
         "num_predict": GENERATION_MAX_TOKENS,
@@ -105,6 +107,26 @@ def test_stream_consumes_long_output_and_ignores_empty_chunks(monkeypatch):
     assert state["timeout"] is None
     assert state["stream_closed"] is True
     assert state["client_closed"] is True
+
+
+def test_stream_keeps_thinking_separate_from_answer(monkeypatch):
+    state = _mock_stream_client(
+        monkeypatch,
+        [
+            _chunk(thinking="Separate reasoning."),
+            _chunk("Final answer.", done=True, done_reason="stop"),
+        ],
+    )
+
+    events = _collect_stream(thinking=True)
+
+    assert events[0] == {"type": "thinking", "text": "Separate reasoning."}
+    assert events[1] == {"type": "token", "text": "Final answer."}
+    assert state["calls"][0]["think"] is True
+    answer_text = "".join(
+        event["text"] for event in events if event["type"] == "token"
+    )
+    assert answer_text == "Final answer."
 
 
 def test_stream_reports_ollama_output_limit_without_success(monkeypatch):
@@ -190,7 +212,11 @@ def test_stream_reports_backend_exception_without_logging_prompt(
     assert "private document text" not in caplog.text
 
 
-def test_non_stream_generation_disables_thinking_and_uses_configured_limit(monkeypatch):
+@pytest.mark.parametrize("thinking", [True, False])
+def test_non_stream_generation_passes_thinking_and_uses_configured_limit(
+    monkeypatch,
+    thinking,
+):
     calls = []
 
     def fake_chat(**kwargs):
@@ -205,11 +231,11 @@ def test_non_stream_generation_disables_thinking_and_uses_configured_limit(monke
 
     monkeypatch.setattr(ollama, "chat", fake_chat)
 
-    answer, metadata = generate_answer("mock-qwen", [])
+    answer, metadata = generate_answer("mock-qwen", [], thinking)
 
     assert answer == "Complete answer"
     assert metadata["output_tokens"] == 20
-    assert calls[0]["think"] is False
+    assert calls[0]["think"] is thinking
     assert calls[0]["options"]["num_predict"] == GENERATION_MAX_TOKENS
 
 
@@ -227,5 +253,5 @@ def test_non_stream_generation_rejects_token_limit_termination(monkeypatch):
     )
 
     with pytest.raises(HTTPException) as error:
-        generate_answer("mock-qwen", [])
+        generate_answer("mock-qwen", [], True)
     assert "output limit was reached" in error.value.detail

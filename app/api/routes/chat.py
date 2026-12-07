@@ -19,7 +19,7 @@ router = APIRouter()
 def ask(request: AskRequest) -> AskResponse:
     model = resolve_generation_model(request.model)
     messages, sources = prepare_answer(request)
-    answer, metadata = generate_answer(model, messages)
+    answer, metadata = generate_answer(model, messages, request.thinking)
     return AskResponse(answer=answer, sources=sources, **metadata)
 
 
@@ -34,7 +34,7 @@ async def ask_stream(request: AskRequest) -> StreamingResponse:
     async def generate() -> AsyncIterator[str]:
         yield event({"type": "sources", "sources": sources})
         yield event({"type": "generation_started"})
-        async for item in stream_answer(model, messages):
+        async for item in stream_answer(model, messages, request.thinking):
             yield event(item)
 
     return StreamingResponse(

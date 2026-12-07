@@ -515,8 +515,36 @@ def test_streaming_response_emits_sources_tokens_usage_and_done(
     assert metadata["total_tokens"] == 15
     assert metadata["generation_time_seconds"] >= 0
     assert events[-1]["type"] == "done"
+    assert mock_ollama["thinking"] == [True]
     assert mock_ollama["stream_closed"] == 1
     assert mock_ollama["client_closed"] == 1
+
+
+def test_streaming_api_passes_disabled_thinking_to_ollama(
+    client,
+    isolated_collection,
+    mock_ollama,
+):
+    _insert_context(isolated_collection)
+
+    response = client.post(
+        "/api/ask/stream",
+        json={
+            "question": "Explain prompt injection",
+            "top_k": 1,
+            "model": "mock-model",
+            "thinking": False,
+        },
+    )
+
+    assert response.status_code == 200
+    assert mock_ollama["thinking"] == [False]
+    events = [
+        json.loads(line[6:])
+        for line in response.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    assert events[-1]["type"] == "done"
 
 
 def test_persian_context_and_stream_preserve_unicode(
@@ -538,7 +566,8 @@ def test_persian_context_and_stream_preserve_unicode(
         }],
     )
 
-    async def stream_persian_answer(model, messages):
+    async def stream_persian_answer(model, messages, thinking):
+        assert thinking is True
         assert "پردازش زبان فارسی" in messages[0]["content"]
         yield {"type": "token", "text": "پاسخ فارسی"}
         yield {"type": "done"}
@@ -628,7 +657,7 @@ def test_stream_generator_closes_ollama_connection_when_cancelled(
     monkeypatch.setattr(ollama, "AsyncClient", BlockingClient)
 
     async def cancel_stream():
-        generator = stream_answer("mock-model", [])
+        generator = stream_answer("mock-model", [], True)
         assert (await anext(generator))["text"] == "Partial answer"
         await generator.aclose()
 

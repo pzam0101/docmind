@@ -61,6 +61,20 @@ Object.assign(translations.fa,{
   outputLimitReached:"ممکن است پاسخ ناقص باشد؛ سقف {limit} توکن برای خروجی تکمیل شد."
 });
 Object.assign(translations.en,{
+  thinkingMode:"Thinking",
+  thinkingTooltipEnabled:"Thinking mode is ON. Ollama can generate a separate reasoning phase before the answer.",
+  thinkingTooltipDisabled:"Thinking mode is OFF. Click to enable the separate reasoning phase.",
+  thinkingEnabled:"Thinking mode enabled",thinkingDisabled:"Thinking mode disabled",
+  thinkingProcess:"Thinking process"
+});
+Object.assign(translations.fa,{
+  thinkingMode:"تفکر",
+  thinkingTooltipEnabled:"حالت تفکر روشن است. Ollama می‌تواند پیش از پاسخ، مرحلهٔ استدلال جداگانه‌ای تولید کند.",
+  thinkingTooltipDisabled:"حالت تفکر خاموش است. برای فعال‌کردن مرحلهٔ استدلال کلیک کنید.",
+  thinkingEnabled:"حالت تفکر فعال است",thinkingDisabled:"حالت تفکر غیرفعال است",
+  thinkingProcess:"فرایند تفکر"
+});
+Object.assign(translations.en,{
   addKnowledge:"01 / Add a document",pdfIngestion:"Multi-format document upload",
   dropPdf:"Drop a document here",dropHint:"or click to choose · PDF, Office, text, ZIP, or image files",
   extractDescription:"DocMind converts supported documents and splits their text into sections.",
@@ -110,6 +124,7 @@ Object.assign(translations.fa,{
 });
 let currentLanguage=document.documentElement.lang==='fa'?'fa':'en';
 let currentTheme=document.documentElement.dataset.theme==='light'?'light':'dark';
+let thinkingMode=true;
 let healthState='connecting',modelState='loading',modelLoadError='',savedUnavailableModel='',documentsCache=null,activeToastKey=null,activeToastValues={},uploadActive=false,uploadController=null,uploadRequestId=null,uploadJobId=null,jobPollController=null,latestJob=null,activeAssistantMessage=null,activeAssistantView=null,activeGeneration=null;
 const arabicScript=/[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/u;
 const CHAT_STORAGE_KEY='docmind.conversations.v1';
@@ -121,7 +136,8 @@ function localizedValues(values){return typeof values.error==='string'?{...value
 function toast(key,values={}){activeToastKey=key;activeToastValues=values;$('toast').textContent=t(key,localizedValues(values));$('toast').style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>{$('toast').style.display='none';activeToastKey=null},3600)}
 function renderHealth(){const health=$('health');health.querySelector('.dot').classList.toggle('ok',healthState==='connected');$('health-text').textContent=t(healthState==='connecting'?'connecting':healthState==='connected'?'ollamaConnected':healthState==='unavailable'?'ollamaUnavailable':healthState==='modelsUnavailable'?'configuredModelsMissing':'apiUnavailable')}
 function renderModelStatus(){const status=$('model-status'),select=$('model-select');status.classList.toggle('error',modelState==='empty'||modelState==='error');if(modelState==='loading'){status.textContent=t('modelsLoading');select.replaceChildren(new Option(t('loading'),''));return}if(modelState==='empty'){status.textContent=t('noModelsHint');select.replaceChildren(new Option(t('noModelsInstalled'),''));return}if(modelState==='error'){status.textContent=t('modelsUnavailableHint',{error:translateError(modelLoadError)});select.replaceChildren(new Option(t('modelsUnavailable'),''));return}status.textContent=savedUnavailableModel?t('savedModelUnavailable',{saved:savedUnavailableModel,model:selectedModel}):t('selectedModel',{model:selectedModel})}
-function updatePreferenceControls(){const themeButton=$('theme-toggle'),languageButton=$('language-toggle'),targetTheme=currentTheme==='dark'?'light':'dark';$('theme-icon').textContent=targetTheme==='light'?'☀':'☾';$('theme-label').textContent=t(targetTheme==='light'?'themeLight':'themeDark');themeButton.setAttribute('aria-label',t(targetTheme==='light'?'switchToLight':'switchToDark'));languageButton.textContent=currentLanguage==='en'?'FA':'EN';languageButton.setAttribute('aria-label',t(currentLanguage==='en'?'switchToPersian':'switchToEnglish'))}
+function updatePreferenceControls(){const themeButton=$('theme-toggle'),languageButton=$('language-toggle'),targetTheme=currentTheme==='dark'?'light':'dark';$('theme-icon').textContent=targetTheme==='light'?'☀':'☾';$('theme-label').textContent=t(targetTheme==='light'?'themeLight':'themeDark');themeButton.setAttribute('aria-label',t(targetTheme==='light'?'switchToLight':'switchToDark'));languageButton.textContent=currentLanguage==='en'?'FA':'EN';languageButton.setAttribute('aria-label',t(currentLanguage==='en'?'switchToPersian':'switchToEnglish'));updateThinkingToggle()}
+function updateThinkingToggle(){const button=$('thinking-toggle');button.classList.toggle('is-enabled',thinkingMode);button.setAttribute('aria-pressed',String(thinkingMode));button.setAttribute('aria-label',t(thinkingMode?'thinkingEnabled':'thinkingDisabled'));button.title=t(thinkingMode?'thinkingTooltipEnabled':'thinkingTooltipDisabled')}
 function updateFaviconForTheme(){const variant=currentTheme==='light'?'#light':'',href=`/static/favicon.svg${variant}`;$('app-favicon').href=href;$('brand-logo').src=href}
 function applyLanguage(){
   document.documentElement.lang=currentLanguage;
@@ -292,10 +308,31 @@ function responseTextForCopy(root){
   };
   return serialize(root).trim()
 }
+function createThinkingSection(bubble,content,text){
+  const details=document.createElement('details');details.className='thinking-details';
+  const summary=document.createElement('summary');summary.textContent=t('thinkingProcess');
+  const thinkingContent=document.createElement('div');thinkingContent.className='thinking-content';thinkingContent.textContent=text;thinkingContent.dir='auto';updateTextLanguage(thinkingContent,text);
+  details.append(summary,thinkingContent);bubble.insertBefore(details,content.nextSibling);
+  return{details,content:thinkingContent}
+}
+function updateThinkingContent(view,message){
+  if(!view.thinkingDetails){
+    const section=createThinkingSection(view.bubble,view.content,message.thinking);
+    view.thinkingDetails=section.details;view.thinkingContent=section.content
+  }else{
+    view.thinkingContent.textContent=message.thinking;
+    view.thinkingContent.dir='auto';updateTextLanguage(view.thinkingContent,message.thinking)
+  }
+}
 function createMessageView(message){
   const row=document.createElement('div');row.className=`chat-message ${message.role}`;row.dir='ltr';
   const bubble=document.createElement('div');bubble.className='chat-bubble';
   const content=document.createElement('div');content.className='chat-content';renderMessageContent(content,message);bubble.append(content);
+  let thinkingDetails=null,thinkingContent=null;
+  if(message.role==='assistant'&&message.thinking){
+    const section=createThinkingSection(bubble,content,message.thinking);
+    thinkingDetails=section.details;thinkingContent=section.content
+  }
   let status=null,copyButton=null,infoButton=null,regenerateButton=null,tooltip=null,infoContainer=null;
   if(message.status==='streaming'||message.status==='error'){
     status=document.createElement('div');status.className=`chat-status${message.status==='error'?' error':''}`;
@@ -328,12 +365,12 @@ function createMessageView(message){
     }
     bubble.append(actions)
   }
-  row.append(bubble);return{row,bubble,content,status,copyButton,infoButton,regenerateButton,infoContainer,tooltip}
+  row.append(bubble);return{row,bubble,content,status,copyButton,infoButton,regenerateButton,infoContainer,tooltip,thinkingDetails,thinkingContent}
 }
 function renderConversation(){const container=$('chat-messages');container.replaceChildren();const conversation=currentConversation();if(!conversation||!conversation.messages.length){const empty=document.createElement('div');empty.className='chat-empty';empty.textContent=t('chatEmpty');container.append(empty)}else for(const message of conversation.messages)container.append(createMessageView(message).row);container.scrollTop=container.scrollHeight;renderConversationList()}
 function persistConversation(conversation){conversation.updatedAt=new Date().toISOString();conversations.sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));saveConversations();renderConversationList()}
 function titleFromQuestion(question){const title=question.replace(/\s+/gu,' ').trim(),characters=Array.from(title);return characters.length>48?`${characters.slice(0,47).join('')}…`:title}
-function updateChatControls(){const disabled=chatIsStreaming;$('chat-history').disabled=disabled;$('new-chat').disabled=disabled;$('delete-chat').disabled=disabled||!activeConversationId;$('question').disabled=disabled;$('ask').disabled=disabled||!modelsReady||!selectedModel;$('ask').hidden=disabled;$('stop-generation').hidden=!disabled;$('model-select').disabled=disabled||!modelsReady;$('refresh-models').disabled=disabled||modelsLoading}
+function updateChatControls(){const disabled=chatIsStreaming;$('chat-history').disabled=disabled;$('new-chat').disabled=disabled;$('delete-chat').disabled=disabled||!activeConversationId;$('question').disabled=disabled;$('ask').disabled=disabled||!modelsReady||!selectedModel;$('ask').hidden=disabled;$('thinking-toggle').disabled=disabled;$('stop-generation').hidden=!disabled;$('model-select').disabled=disabled||!modelsReady;$('refresh-models').disabled=disabled||modelsLoading}
 function renderSelectedFile(){
   const filename=$('filename');
   if(selectedFile){
@@ -460,7 +497,7 @@ async function regenerateResponse(message){
   await generateResponse(conversation.messages[userIndex].content,conversation,history,messageIndex);
 }
 async function generateResponse(question,conversation,history,messageIndex=null){
-  const assistantMessage={role:'assistant',content:'',sources:[],status:'streaming',statusMessageKey:'searchingDocuments'};
+  const assistantMessage={role:'assistant',content:'',thinking:'',sources:[],status:'streaming',statusMessageKey:'searchingDocuments'};
   const generation={id:Symbol('generation'),controller:new AbortController(),conversation,message:assistantMessage,messageIndex,reader:null,view:null,startedAt:null,stopped:false,saved:false};
   if(Number.isInteger(messageIndex))conversation.messages[messageIndex]=assistantMessage;
   activeGeneration=generation;activeAssistantMessage=assistantMessage;
@@ -471,7 +508,7 @@ async function generateResponse(question,conversation,history,messageIndex=null)
   chatIsStreaming=true;updateChatControls();$('ask').textContent=t('thinking');
   let finished=false;
   try{
-    const response=await fetch('/api/ask/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,history,model:selectedModel}),signal:generation.controller.signal});
+    const response=await fetch('/api/ask/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,history,model:selectedModel,thinking:thinkingMode}),signal:generation.controller.signal});
     if(generation.stopped)return;
     if(!response.ok){let data={};try{data=await response.json()}catch{}throw new Error(data.detail||`${t('requestFailed')} (${response.status})`)}
     if(!response.body)throw new Error(t('streamUnavailable'));
@@ -487,6 +524,10 @@ async function generateResponse(question,conversation,history,messageIndex=null)
         if(!event.text)return;
         renderMessageContent(view.content,assistantMessage);
         view.status?.remove();view.status=null;
+      }else if(event.type==='thinking'){
+        if(typeof event.text!=='string')throw new Error('Received an invalid thinking event.');
+        assistantMessage.thinking+=event.text;
+        if(event.text)updateThinkingContent(view,assistantMessage);
       }else if(event.type==='metadata'){
         assistantMessage.input_tokens=event.input_tokens??null;assistantMessage.output_tokens=event.output_tokens??null;assistantMessage.total_tokens=event.total_tokens??null;
         assistantMessage.generation_time_seconds=Number.isFinite(event.generation_time_seconds)?event.generation_time_seconds:null;
@@ -521,6 +562,7 @@ async function generateResponse(question,conversation,history,messageIndex=null)
 $('theme-toggle').onclick=()=>setTheme(currentTheme==='dark'?'light':'dark');
 $('language-toggle').onclick=()=>setLanguage(currentLanguage==='en'?'fa':'en');
 $('ask').onclick=askQuestion;
+$('thinking-toggle').onclick=()=>{thinkingMode=!thinkingMode;updateThinkingToggle()};
 $('stop-generation').onclick=stopGeneration;
 $('question').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('ask').click()}});
 $('chat-history').addEventListener('change',e=>{activeConversationId=e.target.value;renderConversation()});

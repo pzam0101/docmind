@@ -54,7 +54,7 @@
       <div class="chat-messages" id="chat-messages" role="log" aria-label="Chat messages" data-i18n-aria-label="chatMessages" aria-live="polite" aria-relevant="additions"></div>
       <div class="askbox">
         <textarea id="question" dir="auto" lang="en" placeholder="Ask a question or follow up…&#10;&#10;Enter to send · Shift+Enter for a new line" data-i18n-placeholder="questionPlaceholder"></textarea>
-        <div class="ask-actions"><span class="sub" data-i18n="groundedAnswers">Answers are based on your documents.</span><div class="ask-controls"><button class="btn" id="ask" type="button" data-i18n="send">Send ↗</button><button class="btn stop-button" id="stop-generation" type="button" data-i18n="stopGeneration" hidden>Stop</button></div></div>
+        <div class="ask-actions"><span class="sub" data-i18n="groundedAnswers">Answers are based on your documents.</span><div class="ask-controls"><button class="btn secondary thinking-toggle is-enabled" id="thinking-toggle" type="button" aria-pressed="true" aria-label="Thinking mode enabled" title="Allow Ollama to generate a separate reasoning phase before the answer."><span aria-hidden="true">🧠</span><span data-i18n="thinkingMode">Thinking</span></button><button class="btn" id="ask" type="button" data-i18n="send">Send ↗</button><button class="btn stop-button" id="stop-generation" type="button" data-i18n="stopGeneration" hidden>Stop</button></div></div>
       </div>
       <div class="how-it-works"><div class="panel-head"><h3 data-i18n="howItWorks">How DocMind works</h3><span class="sub" data-i18n="localPipeline">Your local workflow</span></div>
         <div class="workflow-steps">

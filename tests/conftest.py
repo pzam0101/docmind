@@ -49,7 +49,12 @@ def isolated_collection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 @pytest.fixture
 def mock_ollama(monkeypatch: pytest.MonkeyPatch):
-    state = {"stream_closed": 0, "client_closed": 0, "timeout": None}
+    state = {
+        "stream_closed": 0,
+        "client_closed": 0,
+        "timeout": None,
+        "thinking": [],
+    }
 
     def list_models():
         return SimpleNamespace(
@@ -74,6 +79,8 @@ def mock_ollama(monkeypatch: pytest.MonkeyPatch):
             state["timeout"] = kwargs.get("timeout")
 
         async def chat(self, model: str, messages: list[dict], **kwargs):
+            state["thinking"].append(kwargs["think"])
+
             async def chunks():
                 try:
                     yield SimpleNamespace(
