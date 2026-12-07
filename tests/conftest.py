@@ -49,7 +49,7 @@ def isolated_collection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 @pytest.fixture
 def mock_ollama(monkeypatch: pytest.MonkeyPatch):
-    state = {"stream_closed": 0, "client_closed": 0}
+    state = {"stream_closed": 0, "client_closed": 0, "timeout": None}
 
     def list_models():
         return SimpleNamespace(
@@ -70,6 +70,9 @@ def mock_ollama(monkeypatch: pytest.MonkeyPatch):
         return iter([chunk]) if stream else chunk
 
     class MockAsyncClient:
+        def __init__(self, **kwargs):
+            state["timeout"] = kwargs.get("timeout")
+
         async def chat(self, model: str, messages: list[dict], **kwargs):
             async def chunks():
                 try:
@@ -77,11 +80,14 @@ def mock_ollama(monkeypatch: pytest.MonkeyPatch):
                         message=SimpleNamespace(content="Mock streamed answer."),
                         prompt_eval_count=None,
                         eval_count=None,
+                        done=False,
                     )
                     yield SimpleNamespace(
                         message=SimpleNamespace(content=""),
                         prompt_eval_count=10,
                         eval_count=5,
+                        done=True,
+                        done_reason="stop",
                     )
                 finally:
                     state["stream_closed"] += 1

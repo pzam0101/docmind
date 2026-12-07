@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -8,9 +9,14 @@ from typing import Any
 import ollama
 from fastapi import HTTPException
 
-from app.core.config import GENERATION_OPTIONS, THINKING_TOKEN_LIMIT
+from app.core.config import (
+    GENERATION_MAX_TOKENS,
+    GENERATION_OPTIONS,
+    OLLAMA_STREAM_TIMEOUT_SECONDS,
+)
 
 logger = logging.getLogger(__name__)
+_TOKEN_LIMIT_REASONS = {"length", "max_token", "max_tokens"}
 
 
 def response_metrics(response: Any, elapsed: float) -> dict[str, Any]:
@@ -40,10 +46,19 @@ def token_metrics(
     }
 
 
-def add_token_counts(first: int | None, second: int | None) -> int | None:
-    if first is None or second is None:
-        return None
-    return first + second
+def _hit_output_limit(done_reason: str | None, output_tokens: int | None) -> bool:
+    reason = (done_reason or "").lower()
+    if reason in _TOKEN_LIMIT_REASONS:
+        return True
+    return (
+        output_tokens is not None
+        and output_tokens >= GENERATION_MAX_TOKENS
+        and reason not in {"stop", "end_turn"}
+    )
+
+
+def _prompt_char_count(messages: list[dict[str, str]]) -> int:
+    return sum(len(message.get("content", "")) for message in messages)
 
 
 def generate_answer(
@@ -51,50 +66,49 @@ def generate_answer(
     messages: list[dict[str, str]],
 ) -> tuple[str, dict[str, Any]]:
     started_at = time.perf_counter()
+    options = {**GENERATION_OPTIONS, "num_predict": GENERATION_MAX_TOKENS}
+    logger.info(
+        "Starting Ollama generation model=%s think=False options=%s prompt_chars=%s",
+        model,
+        options,
+        _prompt_char_count(messages),
+    )
     try:
         response = ollama.chat(
             model=model,
             messages=messages,
-            think=True,
+            think=False,
             stream=False,
-            options={**GENERATION_OPTIONS, "num_predict": THINKING_TOKEN_LIMIT},
+            options=options,
         )
-        answer = response.message.content or ""
-        if not answer.strip():
-            logger.warning(
-                "Ollama returned no answer with thinking enabled; retrying without thinking."
-            )
-            previous_metrics = response_metrics(response, 0)
-            response = ollama.chat(
-                model=model,
-                messages=messages,
-                think=False,
-                stream=False,
-                options=GENERATION_OPTIONS.copy(),
-            )
-            answer = response.message.content or ""
-            metrics = response_metrics(response, time.perf_counter() - started_at)
-            metrics["input_tokens"] = add_token_counts(
-                previous_metrics["input_tokens"],
-                metrics["input_tokens"],
-            )
-            metrics["output_tokens"] = add_token_counts(
-                previous_metrics["output_tokens"],
-                metrics["output_tokens"],
-            )
-            metrics["total_tokens"] = (
-                metrics["input_tokens"] + metrics["output_tokens"]
-                if metrics["input_tokens"] is not None
-                and metrics["output_tokens"] is not None
-                else None
-            )
-        else:
-            metrics = response_metrics(response, time.perf_counter() - started_at)
-        if not answer.strip():
+        answer = getattr(response.message, "content", None) or ""
+        done_reason = getattr(response, "done_reason", None)
+        metrics = response_metrics(response, time.perf_counter() - started_at)
+        if getattr(response, "done", None) is False:
+            raise RuntimeError("Ollama returned a response without a completion marker.")
+        if _hit_output_limit(done_reason, metrics["output_tokens"]):
             raise RuntimeError(
-                "The model returned an empty answer after retrying without thinking."
+                f"Response may be incomplete: the {GENERATION_MAX_TOKENS}-token "
+                "output limit was reached."
             )
+        if not answer.strip():
+            raise RuntimeError("The model returned an empty answer.")
+        logger.info(
+            "Ollama generation completed model=%s output_tokens=%s "
+            "done_reason=%s duration_seconds=%.3f",
+            model,
+            metrics["output_tokens"],
+            done_reason or "unspecified",
+            time.perf_counter() - started_at,
+        )
     except Exception as exc:
+        logger.error(
+            "Ollama generation failed model=%s error_type=%s "
+            "duration_seconds=%.3f",
+            model,
+            type(exc).__name__,
+            time.perf_counter() - started_at,
+        )
         raise HTTPException(
             status_code=502,
             detail=f"Generation failed: {exc}",
@@ -106,91 +120,152 @@ async def stream_answer(
     model: str,
     messages: list[dict[str, str]],
 ) -> AsyncIterator[dict[str, Any]]:
-    client = ollama.AsyncClient()
     started_at = time.perf_counter()
     input_tokens: int | None = None
     output_tokens: int | None = None
     answer_parts: list[str] = []
+    done_received = False
+    done_reason: str | None = None
+    client = None
     stream = None
+    options = {**GENERATION_OPTIONS, "num_predict": GENERATION_MAX_TOKENS}
+    timeout = OLLAMA_STREAM_TIMEOUT_SECONDS or None
+    logger.info(
+        "Starting Ollama stream model=%s think=False options=%s "
+        "timeout_seconds=%s prompt_chars=%s",
+        model,
+        options,
+        timeout if timeout is not None else "disabled",
+        _prompt_char_count(messages),
+    )
     try:
+        client = ollama.AsyncClient(timeout=timeout)
         stream = await client.chat(
             model=model,
             messages=messages,
-            think=True,
+            think=False,
             stream=True,
-            options={**GENERATION_OPTIONS, "num_predict": THINKING_TOKEN_LIMIT},
+            options=options,
         )
         async for chunk in stream:
             if type(getattr(chunk, "prompt_eval_count", None)) is int:
                 input_tokens = chunk.prompt_eval_count
             if type(getattr(chunk, "eval_count", None)) is int:
                 output_tokens = chunk.eval_count
+            if getattr(chunk, "done", None) is True:
+                done_received = True
+                done_reason = getattr(chunk, "done_reason", None)
             content = getattr(chunk.message, "content", None) or ""
             if content:
                 answer_parts.append(content)
                 yield {"type": "token", "text": content}
 
-        if not "".join(answer_parts).strip():
-            logger.warning(
-                "Ollama returned no streamed answer with thinking enabled; "
-                "retrying without thinking."
+        duration = time.perf_counter() - started_at
+        if not done_received:
+            logger.error(
+                "Ollama stream ended without a completion marker model=%s "
+                "output_tokens=%s duration_seconds=%.3f",
+                model,
+                output_tokens,
+                duration,
             )
-            yield {
-                "type": "status",
-                "message": (
-                    "Thinking did not produce an answer; "
-                    "generating the final response."
-                ),
-            }
-            previous_input_tokens = input_tokens
-            previous_output_tokens = output_tokens
-            stream = await client.chat(
-                model=model,
-                messages=messages,
-                think=False,
-                stream=True,
-                options=GENERATION_OPTIONS.copy(),
-            )
-            fallback_input_tokens: int | None = None
-            fallback_output_tokens: int | None = None
-            async for chunk in stream:
-                if type(getattr(chunk, "prompt_eval_count", None)) is int:
-                    fallback_input_tokens = chunk.prompt_eval_count
-                if type(getattr(chunk, "eval_count", None)) is int:
-                    fallback_output_tokens = chunk.eval_count
-                content = getattr(chunk.message, "content", None) or ""
-                if content:
-                    answer_parts.append(content)
-                    yield {"type": "token", "text": content}
-            input_tokens = add_token_counts(
-                previous_input_tokens,
-                fallback_input_tokens,
-            )
-            output_tokens = add_token_counts(
-                previous_output_tokens,
-                fallback_output_tokens,
-            )
-
-        if not "".join(answer_parts).strip():
             yield {
                 "type": "error",
+                "code": "incomplete_stream",
+                "message": "Ollama ended the stream before confirming completion.",
+            }
+            return
+        if _hit_output_limit(done_reason, output_tokens):
+            logger.warning(
+                "Ollama stream reached output limit model=%s output_tokens=%s "
+                "done_reason=%s duration_seconds=%.3f",
+                model,
+                output_tokens,
+                done_reason or "unspecified",
+                duration,
+            )
+            yield {
+                "type": "error",
+                "code": "token_limit",
+                "limit": GENERATION_MAX_TOKENS,
                 "message": (
-                    "The model returned an empty answer after retrying "
-                    "without thinking."
+                    "The response may be incomplete because the configured "
+                    "output token limit was reached."
                 ),
             }
             return
+        if not "".join(answer_parts).strip():
+            logger.warning(
+                "Ollama completed with an empty answer model=%s "
+                "done_reason=%s duration_seconds=%.3f",
+                model,
+                done_reason or "unspecified",
+                duration,
+            )
+            yield {
+                "type": "error",
+                "code": "empty_response",
+                "message": "The model returned an empty answer.",
+            }
+            return
+        logger.info(
+            "Ollama stream completed model=%s output_tokens=%s done_reason=%s "
+            "duration_seconds=%.3f",
+            model,
+            output_tokens,
+            done_reason or "unspecified",
+            duration,
+        )
         yield {
             "type": "metadata",
-            **token_metrics(input_tokens, output_tokens, time.perf_counter() - started_at),
+            **token_metrics(input_tokens, output_tokens, duration),
         }
         yield {"type": "done"}
+    except asyncio.CancelledError:
+        logger.info(
+            "Ollama stream cancelled or client disconnected model=%s output_tokens=%s "
+            "duration_seconds=%.3f",
+            model,
+            output_tokens,
+            time.perf_counter() - started_at,
+        )
+        raise
     except Exception as exc:
-        yield {"type": "error", "message": f"Generation failed: {exc}"}
+        logger.error(
+            "Ollama stream failed model=%s error_type=%s output_tokens=%s "
+            "duration_seconds=%.3f",
+            model,
+            type(exc).__name__,
+            output_tokens,
+            time.perf_counter() - started_at,
+        )
+        yield {
+            "type": "error",
+            "code": "generation_failed",
+            "message": f"Generation failed: {exc}",
+        }
     finally:
         close = getattr(stream, "aclose", None)
         try:
             if close:
                 await close()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning(
+                "Ollama stream cleanup failed model=%s error_type=%s",
+                model,
+                type(exc).__name__,
+            )
         finally:
-            await client.close()
+            if client is not None:
+                try:
+                    await client.close()
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    logger.warning(
+                        "Ollama client cleanup failed model=%s error_type=%s",
+                        model,
+                        type(exc).__name__,
+                    )

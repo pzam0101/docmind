@@ -311,12 +311,16 @@ Settings are read from process environment variables when the application starts
 | `EMBED_BATCH_SIZE` | `16` | Chunks embedded in one ingestion batch. |
 | `TOP_K` | `5` | Default number of chunks retrieved. API requests can specify 1–20. |
 | `MAX_UPLOAD_MB` | `500` | Maximum accepted document upload size in megabytes. |
+| `GENERATION_MAX_TOKENS` | `4096` | Maximum Ollama output tokens per answer. This is a cap, not a guarantee that every prompt/model context can use the full amount. |
+| `OLLAMA_STREAM_TIMEOUT_SECONDS` | `0` (disabled) | Optional HTTPX timeout for streamed Ollama requests. Set a positive number of seconds to enable it; the timeout applies to network inactivity, not total generation duration. |
 | `OLLAMA_HOST` | Ollama client default | Optional host setting read by the Ollama Python client. Keep it on a local Ollama instance for local-only inference. |
 | `EXIFTOOL_PATH` | Detected from `PATH` when available | Optional path to local ExifTool; required to extract metadata from JPEG and PNG uploads. |
 
 The application does not load `.env` automatically. `.env.example` is a reference file; if you use it, export its values yourself. It sets `TOP_K=7`, which overrides the application default of `5` when that sample is loaded.
 
 The chat model can also be chosen from the models reported by Ollama in the frontend. The embedding model remains controlled by `EMBED_MODEL`.
+
+DocMind disables Qwen thinking mode for answer generation and keeps Ollama's model-defined context window unchanged; it does not force a larger `num_ctx` value. Prompts can include up to 12 history messages and 20 retrieved chunks, so very long conversations or small-context models may still reach their context limit. Ollama's `done_reason` is checked and a response that reaches its output limit is reported as incomplete rather than successful. Reduce request `top_k` or conversation history, or use a model with a suitable context window if this occurs. Longer generation is allowed by default because the stream timeout is disabled; set `OLLAMA_STREAM_TIMEOUT_SECONDS` only when a finite network-inactivity timeout is desired.
 
 ## Testing
 
@@ -332,6 +336,12 @@ On Windows, run the same commands through the virtual-environment interpreter:
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest -v
+```
+
+The browser stream parser also has dependency-free tests using Node.js 18 or newer:
+
+```bash
+node --test tests/test_sse_parser.js
 ```
 
 ## Limitations and privacy

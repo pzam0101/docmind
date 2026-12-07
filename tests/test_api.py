@@ -33,6 +33,7 @@ def test_application_imports_and_startup(client):
     assert favicon.headers["content-type"] == "image/svg+xml"
     for path, content_type in (
         ("/static/css/style.css", "text/css"),
+        ("/static/js/sse.js", "javascript"),
         ("/static/js/app.js", "javascript"),
     ):
         asset = client.get(path)
@@ -595,6 +596,9 @@ def test_stream_generator_closes_ollama_connection_when_cancelled(
     state = {"stream_closed": False, "client_closed": False}
 
     class BlockingClient:
+        def __init__(self, **kwargs):
+            assert kwargs["timeout"] is None
+
         async def chat(self, **kwargs):
             async def chunks():
                 try:
@@ -609,6 +613,7 @@ def test_stream_generator_closes_ollama_connection_when_cancelled(
                             )(),
                             "prompt_eval_count": None,
                             "eval_count": None,
+                            "done": False,
                         },
                     )()
                     await asyncio.Event().wait()

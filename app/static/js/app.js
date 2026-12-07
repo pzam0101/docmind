@@ -55,6 +55,12 @@ Object.assign(translations.fa,{
   cancellingUpload:"در حال لغو پردازش PDF…"
 });
 Object.assign(translations.en,{
+  outputLimitReached:"The response may be incomplete: the {limit}-token output limit was reached."
+});
+Object.assign(translations.fa,{
+  outputLimitReached:"ممکن است پاسخ ناقص باشد؛ سقف {limit} توکن برای خروجی تکمیل شد."
+});
+Object.assign(translations.en,{
   addKnowledge:"01 / Add a document",pdfIngestion:"Multi-format document upload",
   dropPdf:"Drop a document here",dropHint:"or click to choose · PDF, Office, text, ZIP, or image files",
   extractDescription:"DocMind converts supported documents and splits their text into sections.",
@@ -469,32 +475,34 @@ async function generateResponse(question,conversation,history,messageIndex=null)
     if(generation.stopped)return;
     if(!response.ok){let data={};try{data=await response.json()}catch{}throw new Error(data.detail||`${t('requestFailed')} (${response.status})`)}
     if(!response.body)throw new Error(t('streamUnavailable'));
-    const reader=response.body.getReader(),decoder=new TextDecoder();generation.reader=reader;let buffer='';
-    const receive=frame=>{
+    const reader=response.body.getReader(),parser=new DocMindSSE.Parser();generation.reader=reader;
+    const receive=event=>{
       if(generation.stopped)return;
-      const payload=frame.split('\n').filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trimStart()).join('\n');
-      if(!payload)return;
-      const event=JSON.parse(payload),view=activeGeneration===generation?activeAssistantView:generation.view;
+      const view=activeGeneration===generation?activeAssistantView:generation.view;
       if(event.type==='sources'){assistantMessage.sources=Array.isArray(event.sources)?event.sources:[];renderSources(view.bubble,assistantMessage)}
       else if(event.type==='generation_started')generation.startedAt=performance.now();
       else if(event.type==='status'){assistantMessage.statusMessage=event.message;assistantMessage.statusMessageKey=null;if(view.status)view.status.textContent=translateServerMessage(event.message)}
       else if(event.type==='token'){
-        assistantMessage.content+=event.text;renderMessageContent(view.content,assistantMessage);
+        assistantMessage.content=DocMindSSE.appendToken(assistantMessage.content,event.text);
+        if(!event.text)return;
+        renderMessageContent(view.content,assistantMessage);
         view.status?.remove();view.status=null;
       }else if(event.type==='metadata'){
         assistantMessage.input_tokens=event.input_tokens??null;assistantMessage.output_tokens=event.output_tokens??null;assistantMessage.total_tokens=event.total_tokens??null;
         assistantMessage.generation_time_seconds=Number.isFinite(event.generation_time_seconds)?event.generation_time_seconds:null;
         renderResponseInfo(view.tooltip,assistantMessage)
-      }else if(event.type==='error')throw new Error(event.message);
+      }else if(event.type==='error'){
+        if(event.code==='token_limit')throw new Error(t('outputLimitReached',{limit:event.limit}));
+        if(event.code==='incomplete_stream')throw new Error(t('streamEnded'));
+        throw new Error(event.message);
+      }
       else if(event.type==='done')finished=true;
     };
     try{
       while(true){
         const {value,done}=await reader.read();
-        buffer+=decoder.decode(value,{stream:!done}).replace(/\r\n/g,'\n');
-        let boundary;
-        while((boundary=buffer.indexOf('\n\n'))>=0){receive(buffer.slice(0,boundary));buffer=buffer.slice(boundary+2)}
-        if(done){if(buffer.trim())receive(buffer);break}
+        for(const event of parser.push(value,done))receive(event);
+        if(done)break;
       }
       if(!generation.stopped&&!finished)throw new Error(t('streamEnded'));
     }finally{generation.reader=null;reader.releaseLock()}
