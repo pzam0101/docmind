@@ -119,6 +119,11 @@ def sample_pdf_bytes() -> bytes:
     return content
 
 
+@pytest.fixture
+def sample_csv_bytes() -> bytes:
+    return b"Name,Value\nDocMind,CSV extraction works.\n"
+
+
 def pytest_unconfigure(config):
     vector_store = sys.modules.get("app.services.vector_store")
     if vector_store is not None:

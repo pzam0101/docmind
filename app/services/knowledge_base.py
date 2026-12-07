@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException
@@ -14,11 +15,16 @@ def list_documents() -> dict[str, Any]:
         if not metadata:
             continue
         file_hash = metadata.get("file_hash", "unknown")
+        filename = metadata.get("source", "Unknown")
         item = grouped.setdefault(
             file_hash,
             {
                 "file_hash": file_hash,
-                "filename": metadata.get("source", "Unknown"),
+                "filename": filename,
+                "document_type": metadata.get(
+                    "document_type",
+                    Path(filename).suffix.lower().removeprefix(".") or None,
+                ),
                 "chunks": 0,
             },
         )

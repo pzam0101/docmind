@@ -143,6 +143,67 @@ def test_pdf_upload_is_indexed(
     assert client.get("/api/documents").json()["total_chunks"] == 1
     metadata = isolated_collection.get(include=["metadatas"])["metadatas"][0]
     assert str(tmp_path / "uploads") in metadata["source_path"]
+    assert metadata["document_type"] == "pdf"
+    assert metadata["page"] == 1
+
+
+def test_csv_upload_indexes_and_retrieves_document_without_page_citation(
+    client,
+    isolated_collection,
+    sample_csv_bytes,
+):
+    response = client.post(
+        "/api/upload",
+        files={"file": ("metrics.csv", sample_csv_bytes, "text/csv")},
+    )
+
+    assert response.status_code == 200
+    job = response.json()
+    assert client.get(f"/api/jobs/{job['job_id']}").json()["status"] == "completed"
+    document = client.get("/api/documents").json()["documents"][0]
+    assert document["filename"] == "metrics.csv"
+    assert document["document_type"] == "csv"
+    metadata = isolated_collection.get(include=["metadatas"])["metadatas"][0]
+    assert metadata["source"] == "metrics.csv"
+    assert metadata["document_type"] == "csv"
+    assert "page" not in metadata
+
+    answer = client.post(
+        "/api/ask",
+        json={"question": "What does this CSV say?", "model": "mock-model"},
+    )
+
+    assert answer.status_code == 200
+    assert answer.json()["sources"][0]["filename"] == "metrics.csv"
+    assert answer.json()["sources"][0]["page"] is None
+
+
+def test_legacy_pdf_records_remain_listed_with_inferred_type(
+    client,
+    isolated_collection,
+):
+    isolated_collection.upsert(
+        ids=["legacy-pdf:0"],
+        documents=["Legacy PDF content remains searchable."],
+        embeddings=[[0.1, 0.2]],
+        metadatas=[{
+            "source": "legacy.pdf",
+            "source_path": "uploads/legacy.pdf",
+            "file_hash": "legacy-pdf",
+            "global_chunk_index": 0,
+            "page": 4,
+            "page_chunk_index": 0,
+        }],
+    )
+
+    documents = client.get("/api/documents").json()["documents"]
+
+    assert documents == [{
+        "file_hash": "legacy-pdf",
+        "filename": "legacy.pdf",
+        "chunks": 1,
+        "document_type": "pdf",
+    }]
 
 
 def test_cancelled_ingestion_removes_only_its_new_chunks(
@@ -177,7 +238,7 @@ def test_cancelled_ingestion_removes_only_its_new_chunks(
         }
         for index in range(3)
     ]
-    monkeypatch.setattr(ingestion, "extract_pdf_chunks", lambda path: chunks)
+    monkeypatch.setattr(ingestion, "extract_document_chunks", lambda path: chunks)
     monkeypatch.setattr(ingestion, "embed_texts", lambda texts: [[0.3, 0.4] for _ in texts])
     monkeypatch.setattr(ingestion, "EMBED_BATCH_SIZE", 1)
     original_upsert = isolated_collection.upsert
@@ -192,6 +253,50 @@ def test_cancelled_ingestion_removes_only_its_new_chunks(
     assert ingestion.get_ingestion_job(job["job_id"])["status"] == "cancelled"
     assert isolated_collection.get()["ids"] == ["sample:0"]
     assert pdf_path.exists() is False
+
+
+def test_ingestion_persists_document_type_and_available_location_metadata(
+    isolated_collection,
+    monkeypatch,
+    tmp_path,
+):
+    from app.services import ingestion
+
+    document_path = tmp_path / "slides.pptx"
+    document_path.write_bytes(b"test document")
+    job = ingestion.create_ingestion_job(
+        "slides.pptx",
+        "slides-hash",
+        document_type="pptx",
+    )
+    monkeypatch.setattr(
+        ingestion,
+        "extract_document_chunks",
+        lambda path: [{
+            "global_chunk_index": 0,
+            "page_chunk_index": 0,
+            "slide_number": 2,
+            "text": "Presentation content.",
+        }],
+    )
+    monkeypatch.setattr(
+        ingestion,
+        "embed_texts",
+        lambda texts: [[0.3, 0.4] for _ in texts],
+    )
+
+    ingestion.run_ingestion(
+        job["job_id"],
+        document_path,
+        "slides.pptx",
+        "slides-hash",
+    )
+
+    metadata = isolated_collection.get(include=["metadatas"])["metadatas"][0]
+    assert metadata["source"] == "slides.pptx"
+    assert metadata["document_type"] == "pptx"
+    assert metadata["slide_number"] == 2
+    assert "page" not in metadata
 
 
 def test_job_cancellation_endpoint_marks_active_job(client):
@@ -231,7 +336,7 @@ def test_upload_cancelled_before_processing_leaves_no_file(
 def test_interrupted_upload_removes_partial_file(isolated_collection):
     import asyncio
 
-    from app.services.documents import UPLOAD_DIR, save_pdf_upload
+    from app.services.documents import UPLOAD_DIR, save_document_upload
 
     class InterruptedUpload:
         filename = "interrupted.pdf"
@@ -249,7 +354,7 @@ def test_interrupted_upload_removes_partial_file(isolated_collection):
             pass
 
     with pytest.raises(asyncio.CancelledError):
-        asyncio.run(save_pdf_upload(InterruptedUpload()))
+        asyncio.run(save_document_upload(InterruptedUpload()))
 
     assert list(UPLOAD_DIR.iterdir()) == []
 
@@ -257,7 +362,7 @@ def test_interrupted_upload_removes_partial_file(isolated_collection):
 def test_cancelled_upload_close_removes_saved_file(isolated_collection):
     import asyncio
 
-    from app.services.documents import UPLOAD_DIR, save_pdf_upload
+    from app.services.documents import UPLOAD_DIR, save_document_upload
 
     class CancelledCloseUpload:
         filename = "interrupted.pdf"
@@ -269,7 +374,7 @@ def test_cancelled_upload_close_removes_saved_file(isolated_collection):
             raise asyncio.CancelledError
 
     with pytest.raises(asyncio.CancelledError):
-        asyncio.run(save_pdf_upload(CancelledCloseUpload()))
+        asyncio.run(save_document_upload(CancelledCloseUpload()))
 
     assert list(UPLOAD_DIR.iterdir()) == []
 
@@ -277,8 +382,9 @@ def test_cancelled_upload_close_removes_saved_file(isolated_collection):
 @pytest.mark.parametrize(
     ("filename", "content", "error"),
     [
-        ("notes.txt", b"not a PDF", "Only PDF files are accepted."),
+        ("notes.txt", b"not a PDF", "Unsupported file format"),
         ("broken.pdf", b"not a PDF", "not a valid PDF"),
+        ("broken.docx", b"not a ZIP archive", "invalid"),
     ],
 )
 def test_invalid_upload_is_rejected(
@@ -296,6 +402,45 @@ def test_invalid_upload_is_rejected(
     assert response.status_code == 400
     assert error in response.json()["detail"]
     assert isolated_collection.count() == 0
+
+
+def test_empty_pdf_extraction_fails_without_indexing(
+    client,
+    isolated_collection,
+):
+    import pymupdf
+
+    pdf = pymupdf.open()
+    pdf.new_page()
+    content = pdf.tobytes()
+    pdf.close()
+
+    response = client.post(
+        "/api/upload",
+        files={"file": ("empty.pdf", content, "application/pdf")},
+    )
+
+    assert response.status_code == 200
+    job = client.get(f"/api/jobs/{response.json()['job_id']}").json()
+    assert job["status"] == "failed"
+    assert "Scanned PDFs" in job["message"]
+    assert isolated_collection.count() == 0
+
+
+def test_upload_filename_path_is_sanitized_and_preserved_in_metadata(
+    client,
+    isolated_collection,
+    sample_csv_bytes,
+):
+    response = client.post(
+        "/api/upload",
+        files={"file": ("../../private/report.csv", sample_csv_bytes, "text/csv")},
+    )
+
+    assert response.status_code == 200
+    metadata = isolated_collection.get(include=["metadatas"])["metadatas"][0]
+    assert metadata["source"] == "report.csv"
+    assert "/private/report.csv" not in metadata["source_path"]
 
 
 def test_chat_api_returns_answer_and_sources(client, isolated_collection):

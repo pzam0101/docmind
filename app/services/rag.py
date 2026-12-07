@@ -53,9 +53,12 @@ You act as a knowledgeable document research assistant. Help users understand th
 
 Every factual claim derived from document context should be supported by an inline citation whenever source information is available.
 
-Use this citation format:
+Use this citation format, including only location details present in the retrieved context:
 
 [filename, page N]
+[filename, sheet name]
+[filename, slide N]
+[filename]
 
 Examples:
 - The system uses a centralized authentication mechanism [SEC511.pdf, page 42].
@@ -63,7 +66,9 @@ Examples:
 
 Citation rules:
 - Use the exact filename and page number provided by the RAG context.
-- Never invent or estimate page numbers.
+- For spreadsheets and presentations, cite the exact sheet name or slide number when available.
+- If no source location is available, cite only the filename.
+- Never invent or estimate page numbers, sheet names, or slide numbers.
 - When information comes from multiple documents, cite each relevant source.
 - If the retrieved context does not include page information, do not fabricate a page citation.
 - Keep citations close to the statements they support.
@@ -132,7 +137,7 @@ def prepare_answer(
     if collection.count() == 0:
         raise HTTPException(
             status_code=400,
-            detail="Your knowledge base is empty. Upload a PDF first.",
+            detail="Your knowledge base is empty. Upload a document first.",
         )
 
     try:
@@ -167,15 +172,28 @@ def prepare_answer(
     seen = set()
     for index, (document, metadata) in enumerate(zip(docs, metadatas)):
         source = metadata.get("source", "Unknown")
-        page = metadata.get("page", "?")
-        context_parts.append(f"[Source: {source}, page {page}]\n{document}")
-        key = (source, page)
+        location_parts = []
+        if "page" in metadata:
+            location_parts.append(f"page {metadata['page']}")
+        if "sheet_name" in metadata:
+            location_parts.append(f"sheet {metadata['sheet_name']}")
+        if "slide_number" in metadata:
+            location_parts.append(f"slide {metadata['slide_number']}")
+        location = f", {', '.join(location_parts)}" if location_parts else ""
+        context_parts.append(f"[Source: {source}{location}]\n{document}")
+        key = (source, *location_parts)
         if key not in seen:
-            sources.append({
+            source_info: dict[str, Any] = {
                 "filename": source,
-                "page": page,
                 "distance": distances[index] if index < len(distances) else None,
-            })
+            }
+            if "page" in metadata:
+                source_info["page"] = metadata["page"]
+            if "sheet_name" in metadata:
+                source_info["sheet_name"] = metadata["sheet_name"]
+            if "slide_number" in metadata:
+                source_info["slide_number"] = metadata["slide_number"]
+            sources.append(source_info)
             seen.add(key)
 
     system_prompt = f"{SYSTEM_PROMPT}\n\nCONTEXT:\n{chr(10).join(context_parts)}"

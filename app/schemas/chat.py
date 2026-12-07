@@ -21,7 +21,9 @@ class AskRequest(BaseModel):
 
 class SourceReference(BaseModel):
     filename: str
-    page: int | str
+    page: int | str | None = None
+    sheet_name: str | None = None
+    slide_number: int | None = None
     distance: float | None = None
 
 

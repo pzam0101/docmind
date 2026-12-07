@@ -54,6 +54,54 @@ Object.assign(translations.fa,{
   uploadCancelError:"لغو پردازش PDF ممکن نشد: {error}",
   cancellingUpload:"در حال لغو پردازش PDF…"
 });
+Object.assign(translations.en,{
+  addKnowledge:"01 / Add a document",pdfIngestion:"Multi-format document upload",
+  dropPdf:"Drop a document here",dropHint:"or click to choose · PDF, Office, text, ZIP, or image files",
+  extractDescription:"DocMind converts supported documents and splits their text into sections.",
+  uploadIndex:"Upload document ↗",upload:"Upload document ↗",
+  onlyPdfError:"Please upload a supported document format.",
+  unsupportedFile:"Unsupported file type. Choose one of the listed formats.",
+  invalidFileType:"The file content does not match its extension.",
+  emptyPdf:"The uploaded document is empty.",invalidPdfUpload:"The file content does not match its extension.",
+  noTextInPdf:"No text could be extracted. Scanned PDFs and image OCR are not supported.",
+  noTextExtracted:"No text could be extracted from this document.",
+  imageMetadataNeedsExifTool:"Install local ExifTool to read image metadata. OCR is not enabled.",
+  emptyKnowledgeBase:"No documents yet. Upload a document first.",
+  uploadingPdf:"Uploading document…",uploadReceived:"Document received. Indexing has started.",
+  uploadIndexError:"Could not upload the document: {error}",pdfIndexed:"Document added and ready.",
+  ingestionFailed:"Could not process the document: {error}",
+  noDocuments:"No documents yet. Add your first document above.",
+  jobQueued:"Document received. Waiting to process…",jobExtracting:"Converting document and extracting text…",
+  jobIndexing:"Adding document text to search…",jobCompleted:"Document is ready.",
+  uploadSuccess:"Document received. Indexing has started.",
+  cancellingUpload:"Cancelling document processing…",
+  uploadCancelError:"Could not cancel document processing: {error}",
+  fileType:"Type",sheet:"sheet",slide:"slide"
+});
+Object.assign(translations.fa,{
+  addKnowledge:"۰۱ / افزودن سند",pdfIngestion:"بارگذاری چندقالبی سند",
+  dropPdf:"سند را اینجا رها کنید",dropHint:"یا برای انتخاب کلیک کنید · PDF، آفیس، متن، ZIP یا تصویر",
+  extractDescription:"DocMind اسناد پشتیبانی‌شده را تبدیل و متن آن‌ها را بخش‌بندی می‌کند.",
+  uploadIndex:"بارگذاری سند ↗",upload:"بارگذاری سند ↗",
+  onlyPdfError:"لطفاً یک قالب سند پشتیبانی‌شده بارگذاری کنید.",
+  unsupportedFile:"قالب فایل پشتیبانی نمی‌شود. یکی از قالب‌های فهرست‌شده را انتخاب کنید.",
+  invalidFileType:"محتوای فایل با پسوند آن مطابقت ندارد.",
+  emptyPdf:"سند بارگذاری‌شده خالی است.",invalidPdfUpload:"محتوای فایل با پسوند آن مطابقت ندارد.",
+  noTextInPdf:"متنی استخراج نشد. PDF اسکن‌شده و OCR تصویر پشتیبانی نمی‌شود.",
+  noTextExtracted:"متنی از این سند استخراج نشد.",
+  imageMetadataNeedsExifTool:"برای خواندن فرادادهٔ تصویر، ExifTool محلی را نصب کنید. OCR فعال نیست.",
+  emptyKnowledgeBase:"هنوز سندی ندارید. ابتدا یک سند بارگذاری کنید.",
+  uploadingPdf:"در حال بارگذاری سند…",uploadReceived:"سند دریافت شد؛ نمایه‌سازی آغاز شد.",
+  uploadIndexError:"بارگذاری سند ممکن نشد: {error}",pdfIndexed:"سند آماده است.",
+  ingestionFailed:"پردازش سند ممکن نشد: {error}",
+  noDocuments:"هنوز سندی ندارید. نخستین سند را از بالا اضافه کنید.",
+  jobQueued:"سند دریافت شد؛ در صف پردازش است…",jobExtracting:"در حال تبدیل سند و استخراج متن…",
+  jobIndexing:"در حال افزودن متن سند به جست‌وجو…",jobCompleted:"سند آماده است.",
+  uploadSuccess:"سند دریافت شد؛ نمایه‌سازی آغاز شد.",
+  cancellingUpload:"در حال لغو پردازش سند…",
+  uploadCancelError:"لغو پردازش سند ممکن نشد: {error}",
+  fileType:"قالب",sheet:"برگه",slide:"اسلاید"
+});
 let currentLanguage=document.documentElement.lang==='fa'?'fa':'en';
 let currentTheme=document.documentElement.dataset.theme==='light'?'light':'dark';
 let healthState='connecting',modelState='loading',modelLoadError='',savedUnavailableModel='',documentsCache=null,activeToastKey=null,activeToastValues={},uploadActive=false,uploadController=null,uploadRequestId=null,uploadJobId=null,jobPollController=null,latestJob=null,activeAssistantMessage=null,activeAssistantView=null,activeGeneration=null;
@@ -95,8 +143,8 @@ function applyLanguage(){
 }
 function setTheme(theme){currentTheme=theme;document.documentElement.dataset.theme=theme;updateFaviconForTheme();try{localStorage.setItem(THEME_STORAGE_KEY,theme)}catch(error){console.error('Could not save theme preference:',error);toast('themeSaveError',{error:error.message})}updatePreferenceControls()}
 function setLanguage(language){currentLanguage=language;try{localStorage.setItem(LANGUAGE_STORAGE_KEY,language)}catch(error){console.error('Could not save language preference:',error);toast('languageSaveError',{error:error.message})}applyLanguage()}
-function translateError(message){const exact={"Only PDF files are accepted.":"onlyPdfError","The uploaded file is empty.":"emptyPdf","The uploaded file is not a valid PDF.":"invalidPdfUpload","No selectable text was found. This PDF may be scanned; OCR is not enabled in this version.":"noTextInPdf","Your knowledge base is empty. Upload a PDF first.":"emptyKnowledgeBase","No relevant context was found.":"noRelevantContext","No local Ollama models are installed. Install a model and refresh the list.":"noModelsError","Question cannot be empty.":"questionEmptyError","Document not found.":"documentNotFound","Job not found.":"jobNotFound","The model returned an empty answer after retrying without thinking.":"answerEmpty","Ollama returned an invalid model list.":"invalidModelList"};if(exact[message])return t(exact[message]);let match=message.match(/^File exceeds the (\d+) MB upload limit\.$/);if(match)return t('fileTooLarge',{limit:match[1]});match=message.match(/^Model ['“](.+?)['”] is not installed locally\..*$/);if(match)return t('invalidModel',{model:match[1]});match=message.match(/^Ollama is unavailable: (.*)$/);if(match)return t('ollamaUnavailableError',{error:match[1]});match=message.match(/^(Retrieval|Generation) failed: (.*)$/);if(match)return t(match[1]==='Retrieval'?'retrievalError':'generationError',{error:match[2]});if(message==='Failed to fetch'||message==='NetworkError when attempting to fetch resource.')return t('networkError');return message}
-function translateServerMessage(message){if(message==='Thinking did not produce an answer; generating the final response.')return t('fallbackThinking');if(message==='Extracting text from PDF…')return t('jobExtracting');if(message==='PDF indexed successfully.')return t('jobCompleted');if(message==='Cancelling PDF processing…')return t('cancellingUpload');if(message==='PDF processing was cancelled.')return t('uploadCancelled');const resume=message.match(/^Resuming: (\d+) already indexed, (\d+) remaining\.$/);if(resume)return t('jobResuming',{done:resume[1],pending:resume[2]});const indexed=message.match(/^Indexed (\d+) \/ (\d+) chunks$/);if(indexed)return t('jobIndexed',{done:indexed[1],total:indexed[2]});return translateError(message)}
+function translateError(message){if(message.startsWith("Local ExifTool is required"))return t('imageMetadataNeedsExifTool');const exact={"Only PDF files are accepted.":"onlyPdfError","Unsupported file format. Upload a supported document type.":"unsupportedFile","The uploaded file content does not match its document extension.":"invalidFileType","The uploaded document is empty.":"emptyPdf","The uploaded file is not a valid PDF.":"invalidPdfUpload","The uploaded file is not a valid JPEG image.":"invalidFileType","The uploaded file is not a valid PNG image.":"invalidFileType","The uploaded file is not valid JSON.":"invalidFileType","The uploaded file is not valid XML.":"invalidFileType","The uploaded archive or Office document is invalid.":"invalidFileType","The uploaded archive exceeds safe processing limits.":"invalidFileType","No text could be extracted from this document.":"noTextExtracted","Your knowledge base is empty. Upload a document first.":"emptyKnowledgeBase","No relevant context was found.":"noRelevantContext","No local Ollama models are installed. Install a model and refresh the list.":"noModelsError","Question cannot be empty.":"questionEmptyError","Document not found.":"documentNotFound","Job not found.":"jobNotFound","The model returned an empty answer after retrying without thinking.":"answerEmpty","Ollama returned an invalid model list.":"invalidModelList"};if(exact[message])return t(exact[message]);if(message.startsWith("No text could be extracted. Scanned PDFs"))return t('noTextInPdf');let match=message.match(/^File exceeds the (\d+) MB upload limit\.$/);if(match)return t('fileTooLarge',{limit:match[1]});match=message.match(/^Model ['“](.+?)['”] is not installed locally\..*$/);if(match)return t('invalidModel',{model:match[1]});match=message.match(/^Ollama is unavailable: (.*)$/);if(match)return t('ollamaUnavailableError',{error:match[1]});match=message.match(/^(Retrieval|Generation) failed: (.*)$/);if(match)return t(match[1]==='Retrieval'?'retrievalError':'generationError',{error:match[2]});if(message==='Failed to fetch'||message==='NetworkError when attempting to fetch resource.')return t('networkError');return message}
+function translateServerMessage(message){if(message==='Thinking did not produce an answer; generating the final response.')return t('fallbackThinking');if(message==='Converting document and extracting text…')return t('jobExtracting');if(message==='Document indexed successfully.')return t('jobCompleted');if(message==='Cancelling document processing…')return t('cancellingUpload');if(message==='Document processing was cancelled.')return t('uploadCancelled');const resume=message.match(/^Resuming: (\d+) already indexed, (\d+) remaining\.$/);if(resume)return t('jobResuming',{done:resume[1],pending:resume[2]});const indexed=message.match(/^Indexed (\d+) \/ (\d+) chunks$/);if(indexed)return t('jobIndexed',{done:indexed[1],total:indexed[2]});return translateError(message)}
 function localizeJobMessage(message){return translateServerMessage(message)}
 function localizeJobStatus(status){const keys={queued:'jobQueued',extracting:'jobExtracting',indexing:'jobIndexing',completed:'jobCompleted',failed:'jobFailed',cancelling:'cancellingUpload',cancelled:'uploadCancelled'};return t(keys[status]||'processing')}
 function updateTextLanguage(element,text=element.value??element.textContent??''){element.lang=arabicScript.test(text)?'fa':'en'}
@@ -283,7 +331,8 @@ function updateChatControls(){const disabled=chatIsStreaming;$('chat-history').d
 function renderSelectedFile(){
   const filename=$('filename');
   if(selectedFile){
-    filename.textContent=`${selectedFile.name} · ${(selectedFile.size/1024/1024).toFixed(1)} MB`;
+    const extension=selectedFile.name.split('.').pop().toLowerCase();
+    filename.textContent=`${selectedFile.name} · .${extension} · ${(selectedFile.size/1024/1024).toFixed(1)} MB`;
     filename.classList.add('selected');
     filename.lang=arabicScript.test(selectedFile.name)?'fa':'en'
   }else{
@@ -293,13 +342,14 @@ function renderSelectedFile(){
   }
   $('upload').disabled=uploadActive||Boolean(uploadJobId)||!selectedFile
 }
-function setFile(f){if(!f)return;if(!f.name.toLowerCase().endsWith('.pdf')){toast('invalidPdf');return}selectedFile=f;renderSelectedFile()}
+const supportedExtensions=new Set(['pdf','docx','pptx','xlsx','csv','html','htm','json','xml','zip','jpg','jpeg','png']);
+function setFile(f){if(!f)return;const extension=f.name.split('.').pop().toLowerCase();if(!f.name.includes('.')||!supportedExtensions.has(extension)){toast('unsupportedFile');return}selectedFile=f;renderSelectedFile()}
 $('file').addEventListener('change',e=>setFile(e.target.files[0]));
 const drop=$('drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');setFile(e.dataTransfer.files[0])});
 async function api(url,opts={}){const r=await fetch(url,opts);let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.detail||`Request failed (${r.status})`);return data}
 async function loadModels(){if(chatIsStreaming||modelsLoading)return;modelsLoading=true;modelsReady=false;modelState='loading';updateChatControls();renderModelStatus();try{const result=await api('/api/models');if(!Array.isArray(result.models))throw new Error('Ollama returned an invalid model list.');availableModels=[...new Set(result.models.filter(model=>typeof model==='string'&&model))];if(!availableModels.length){selectedModel='';savedUnavailableModel='';modelState='empty';return}const savedModel=readSelectedModel(),preferred=savedModel||result.default_model;selectedModel=availableModels.includes(preferred)?preferred:(availableModels.includes(result.default_model)?result.default_model:availableModels[0]);savedUnavailableModel=savedModel&&!availableModels.includes(savedModel)?savedModel:'';const select=$('model-select');select.replaceChildren();for(const model of availableModels){const option=document.createElement('option');option.value=model;option.textContent=model;option.dir='ltr';select.append(option)}select.value=selectedModel;saveSelectedModel(selectedModel);modelState='selected'}catch(e){availableModels=[];selectedModel='';modelLoadError=e.message;modelState='error'}finally{modelsLoading=false;modelsReady=availableModels.length>0;renderModelStatus();updateChatControls()}}
 $('question').addEventListener('input',()=>updateTextLanguage($('question')));
-function renderDocuments(data){const docs=data.documents;$('doccount').textContent=new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(docs.length);$('chunkcount').textContent=new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(data.total_chunks);$('documents').innerHTML=docs.length?docs.map(x=>`<div class="doc"><div><div class="docname" dir="auto">▤ ${esc(x.filename)}</div><div class="docmeta" dir="auto">${new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(x.chunks)} ${t('chunks')} · ${x.file_hash.slice(0,12)}…</div></div><button class="delete" data-hash="${x.file_hash}">${t('remove')}</button></div>`).join(''):`<div class="empty">${t('noDocuments')}</div>`;document.querySelectorAll('.delete').forEach(button=>button.onclick=async()=>{if(!await showConfirm('confirmDeleteDocument',{},'deleteDocumentTitle'))return;try{await api('/api/documents/'+button.dataset.hash,{method:'DELETE'});toast('documentRemoved');await refreshDocs()}catch(error){toast('requestError',{error:error.message})}})}
+function renderDocuments(data){const docs=data.documents;$('doccount').textContent=new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(docs.length);$('chunkcount').textContent=new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(data.total_chunks);$('documents').innerHTML=docs.length?docs.map(x=>`<div class="doc"><div><div class="docname" dir="auto">▤ ${esc(x.filename)}</div><div class="docmeta" dir="auto">${t('fileType')}: ${esc(x.document_type||'')} · ${new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(x.chunks)} ${t('chunks')} · ${x.file_hash.slice(0,12)}…</div></div><button class="delete" data-hash="${x.file_hash}">${t('remove')}</button></div>`).join(''):`<div class="empty">${t('noDocuments')}</div>`;document.querySelectorAll('.delete').forEach(button=>button.onclick=async()=>{if(!await showConfirm('confirmDeleteDocument',{},'deleteDocumentTitle'))return;try{await api('/api/documents/'+button.dataset.hash,{method:'DELETE'});toast('documentRemoved');await refreshDocs()}catch(error){toast('requestError',{error:error.message})}})}
 async function refreshDocs(){try{documentsCache=await api('/api/documents');renderDocuments(documentsCache)}catch(error){toast('requestError',{error:error.message})}}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function health(){try{const h=await api('/api/health'),previous=healthState;healthState=!h.ollama_connected?'unavailable':h.embedding_model_available===false||h.llm_model_available===false?'modelsUnavailable':'connected';$('modelname').textContent=h.embedding_model;renderHealth();if(!h.ollama_connected&&previous!=='unavailable')toast('ollamaConnectionHint')}catch(error){healthState='apiUnavailable';renderHealth()}}
@@ -358,7 +408,7 @@ async function pollJob(id){
 $('cancel-upload').onclick=cancelUpload;
 function beginConversation(){const conversation=createConversation();conversations.unshift(conversation);activeConversationId=conversation.id;saveConversations();renderConversation();$('question').value='';updateTextLanguage($('question'))}
 async function deleteConversation(){const conversation=currentConversation();if(!conversation)return;if(!await showConfirm('confirmDeleteChat',{title:conversation.title},'deleteChatTitle'))return;conversations=conversations.filter(item=>item.id!==conversation.id);if(!conversations.length)conversations.push(createConversation());activeConversationId=conversations[0].id;saveConversations();renderConversation()}
-function renderSources(bubble,sources){bubble.querySelector('.chat-sources')?.remove();if(!sources.length)return;const sourceList=document.createElement('div');sourceList.className='chat-sources';for(const source of sources){const chip=document.createElement('span');chip.className='chat-source';chip.dir='auto';chip.textContent=`▤ ${source.filename} · ${t('page')} ${new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(source.page)}`;updateTextLanguage(chip,chip.textContent);sourceList.append(chip)}bubble.append(sourceList)}
+function renderSources(bubble,sources){bubble.querySelector('.chat-sources')?.remove();if(!sources.length)return;const sourceList=document.createElement('div');sourceList.className='chat-sources';for(const source of sources){const locations=[];if(source.page!=null)locations.push(`${t('page')} ${new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(source.page)}`);if(source.sheet_name)locations.push(`${t('sheet')} ${source.sheet_name}`);if(source.slide_number!=null)locations.push(`${t('slide')} ${new Intl.NumberFormat(currentLanguage==='fa'?'fa-IR':'en-US').format(source.slide_number)}`);const chip=document.createElement('span');chip.className='chat-source';chip.dir='auto';chip.textContent=`▤ ${source.filename}${locations.length?` · ${locations.join(' · ')}`:''}`;updateTextLanguage(chip,chip.textContent);sourceList.append(chip)}bubble.append(sourceList)}
 function historyForRequest(conversation){return conversation.messages.filter(message=>message.role==='user'||(message.role==='assistant'&&message.status!=='error')).filter(message=>message.content.trim()).slice(-12).map(message=>({role:message.role,content:Array.from(message.content).slice(-8000).join('')}))}
 function saveAssistantMessage(generation){
   if(generation.saved)return;

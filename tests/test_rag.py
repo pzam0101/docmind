@@ -31,3 +31,28 @@ def test_rag_retrieves_context_and_builds_citations(
     assert messages[-1]["content"] == "What is prompt injection?"
     assert sources[0]["filename"] == "security.pdf"
     assert sources[0]["page"] == 7
+
+
+def test_rag_uses_sheet_metadata_without_inventing_a_page(
+    isolated_collection,
+    mock_ollama,
+):
+    isolated_collection.upsert(
+        ids=["workbook:0"],
+        documents=["Quarterly totals are listed in this sheet."],
+        embeddings=[[0.1, 0.2]],
+        metadatas=[{
+            "source": "report.xlsx",
+            "document_type": "xlsx",
+            "sheet_name": "Summary",
+            "file_hash": "workbook",
+            "global_chunk_index": 0,
+        }],
+    )
+
+    messages, sources = prepare_answer(AskRequest(question="What are the totals?"))
+
+    assert "[Source: report.xlsx, sheet Summary]" in messages[0]["content"]
+    assert sources[0]["filename"] == "report.xlsx"
+    assert sources[0]["sheet_name"] == "Summary"
+    assert "page" not in sources[0]

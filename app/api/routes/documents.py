@@ -18,7 +18,7 @@ from app.schemas.documents import (
     DocumentListResponse,
     IngestionJob,
 )
-from app.services.documents import save_pdf_upload
+from app.services.documents import save_document_upload
 from app.services.ingestion import (
     get_ingestion_job,
     request_upload_cancel,
@@ -34,12 +34,12 @@ router = APIRouter()
     response_model=IngestionJob,
     response_model_exclude_unset=True,
 )
-async def upload_pdf(
+async def upload_document(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     upload_id: uuid.UUID | None = Header(default=None, alias="X-Upload-ID"),
 ) -> IngestionJob:
-    destination, job = await save_pdf_upload(
+    destination, job = await save_document_upload(
         file,
         str(upload_id) if upload_id else None,
     )
@@ -49,6 +49,7 @@ async def upload_pdf(
         destination,
         job["filename"],
         job["file_hash"],
+        job["document_type"],
     )
     return IngestionJob(**job)
 

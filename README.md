@@ -9,13 +9,13 @@
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/AI- Powered-7c3aed" alt="AI Powered">
-  <img src="https://img.shields.io/badge/Privacy-Local-168b70" alt="Privacy Local">
+  <img src="https://img.shields.io/badge/Processing-Local-168b70" alt="Local document processing">
   <img src="https://img.shields.io/badge/Hardware-CPU--Friendly-4267a5" alt="CPU Friendly">
-  <img src="https://img.shields.io/badge/Format-PDF--Only-bb7a24" alt="PDF Only">
+  <img src="https://img.shields.io/badge/Format-Multi--Format-bb7a24" alt="Multi-format documents">
   <img src="https://img.shields.io/badge/RAG-Enabled-0e7490" alt="RAG Enabled">
 </p>
 
-DocMind is a self-hostable, AI-powered document assistant that transforms text-based PDF documents into searchable knowledge. It extracts and chunks document content, generates embeddings using BGE-M3, and stores them in ChromaDB for persistent semantic search. When users ask questions, DocMind retrieves relevant passages from the knowledge base and uses them as context to generate accurate, document-grounded answers through an integrated chat model.
+DocMind is a self-hostable document assistant that converts supported local files into searchable text. It chunks the extracted content, generates embeddings using Ollama, and stores them in ChromaDB for persistent semantic search. When users ask questions, DocMind retrieves relevant passages and sends them as context to the configured Ollama chat model.
 
 ## Contents
 
@@ -25,6 +25,7 @@ DocMind is a self-hostable, AI-powered document assistant that transforms text-b
 - [Demo](#demo)
 - [Installation and usage](#installation-and-usage)
 - [Windows installation](#windows-installation)
+- [Troubleshooting Python installations](#troubleshooting-python-installations)
 - [Use cases](#use-cases)
 - [Architecture](#architecture)
 - [Performance and resource requirements](#performance-and-resource-requirements)
@@ -35,22 +36,32 @@ DocMind is a self-hostable, AI-powered document assistant that transforms text-b
 
 ## Project overview
 
-DocMind provides a browser interface and FastAPI backend for building a searchable knowledge base from PDFs. The backend is a modular monolith: `app/api/` handles HTTP routes, `app/services/` contains document, embedding, retrieval, and LLM operations, `app/schemas/` defines request and response models, `app/core/` holds configuration, and `app/static/` contains the HTML, CSS, and JavaScript frontend. The root `main.py` exposes the ASGI application.
+DocMind provides a browser interface and FastAPI backend for building a searchable knowledge base from documents. The backend is a modular monolith: `app/api/` handles HTTP routes, `app/services/` contains conversion, chunking, embedding, retrieval, and LLM operations, `app/schemas/` defines request and response models, `app/core/` holds configuration, and `app/static/` contains the HTML, CSS, and JavaScript frontend. The root `main.py` exposes the ASGI application.
 
-The main components are FastAPI, PyMuPDF, Ollama, and ChromaDB. Ollama provides both the document/query embeddings and chat completions; ChromaDB persists the indexed chunks and their source metadata.
+The main components are FastAPI, Microsoft MarkItDown, PyMuPDF, Ollama, and ChromaDB. MarkItDown converts supported local files to Markdown; PDFs are converted a page at a time to preserve page citations. Ollama provides both document/query embeddings and chat completions; ChromaDB persists indexed chunks and their source metadata.
 
 ## Key features
 
-- Upload PDFs by selecting a file or dragging it into the upload area. Indexing runs as a background task and reports progress.
-- Extract selectable text page by page, split it into overlapping chunks, and retain page information for source references.
-- Retrieve relevant chunks from ChromaDB and include their filenames and pages with answers.
+- Upload supported documents by selecting a file or dragging it into the upload area. Indexing runs as a background task and reports progress.
+- Convert PDFs, Word documents, presentations, spreadsheets, CSV, HTML, JSON, XML, ZIP files, and supported image metadata to Markdown/text.
+- Split extracted text into overlapping chunks and retain the original filename and document type, along with page, sheet, or slide location when available.
+- Retrieve relevant chunks from ChromaDB and cite the original filename and available source location.
 - Stream answers as they are generated, or use the JSON answer endpoint.
 - Discover installed Ollama chat models and select a model in the interface. The embedding model is configured separately.
 - Keep multiple conversations in browser LocalStorage, including recent context for follow-up questions.
 - Copy responses; view available token and response-time metrics; stop generation; and regenerate the latest answer.
-- Cancel PDF uploads or indexing jobs. Cancellation removes chunks created by the cancelled job without removing records that were already indexed.
+- Cancel uploads or indexing jobs. Cancellation removes chunks created by the cancelled job without removing records that were already indexed.
 - Switch between English and Persian, with right-to-left layout for Persian, and between light and dark themes.
-- List and remove indexed documents. Removing a document deletes its ChromaDB records; it does not delete the original PDF from `uploads/`.
+- List and remove indexed documents. Removing a document deletes its ChromaDB records; it does not delete the original file from `uploads/`.
+
+### Supported formats
+
+- PDF: selectable text, with page references preserved. Scanned PDFs are not OCR'd.
+- Word `.docx`, PowerPoint `.pptx`, Excel `.xlsx`, and `.csv`.
+- HTML `.html` / `.htm`, JSON `.json`, XML `.xml`, and ZIP `.zip` archives.
+- JPEG `.jpg` / `.jpeg` and PNG `.png` metadata when local ExifTool is installed and configured. Image text recognition and captioning are not enabled.
+
+MarkItDown's optional PDF, DOCX, PPTX, and XLSX dependencies are installed through the requirements file. The remaining listed text/archive formats use MarkItDown's base converters. Other MarkItDown-supported formats are not enabled by DocMind's upload allowlist.
 
 ## Screenshots
 
@@ -78,9 +89,10 @@ _Book example: an answer about Alice in Wonderland with citations to the indexed
 
 ### Prerequisites
 
-- Python **3.11 or newer** is the recommended installation target. The repository does not declare a formal `requires-python` minimum; dependency versions in `requirements.txt` are unpinned.
+- Install [Python](https://www.python.org/downloads/). Python **3.12 is recommended**, not mandatory. Python 3.11–3.13 may work, but the project does not declare or test a complete Python-version support matrix; compatibility depends on resolved dependency versions and available platform wheels.
 - [Ollama](https://ollama.com/download/) installed and reachable by the application.
 - A modern browser with JavaScript and LocalStorage enabled.
+- Optional: local [ExifTool](https://exiftool.org/) for extracting image metadata. Images are not OCR'd or captioned.
 
 The default embedding model is `bge-m3`; the default chat model is `qwen3.5:0.8b`. Pull both into the Ollama service that DocMind will use:
 
@@ -101,10 +113,11 @@ git clone https://github.com/pzam0101/docmind.git
 cd docmind
 ```
 
-Run the remaining commands from the repository root:
+Create a virtual environment using Python 3.12, then install the dependencies. Replace `python3.12` with the interpreter you have installed if using Python 3.11 or 3.13:
 
 ```bash
-python3 -m venv .venv
+python3.12 --version
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
@@ -133,17 +146,17 @@ Open <http://127.0.0.1:8000>. FastAPI's interactive API documentation is at <htt
 
 1. Start Ollama and DocMind.
 2. Select an installed chat model in the interface.
-3. Upload a text-based PDF.
+3. Upload a supported document.
 4. Wait for extraction and indexing to finish; progress appears in the upload panel.
 5. Ask a question about the indexed documents, or ask a follow-up.
-6. Review the answer and its source filename/page references. Available usage metrics appear in the response information control; unavailable token counts are shown as `N/A`.
+6. Review the answer and its source filename and available page, sheet, or slide references. Available usage metrics appear in the response information control; unavailable token counts are shown as `N/A`.
 7. Use the document list to review or remove indexed documents.
 
 ## Windows installation
 
-The Python application uses cross-platform Python packages and project-relative paths. Windows startup checks the installed Visual C++ runtime before ChromaDB begins work and reports an actionable error if it is too old. Use 64-bit Python 3.11 or newer and an Ollama version supported on your Windows system.
+The Python application uses cross-platform Python packages and project-relative paths. Windows startup checks the installed Visual C++ runtime before ChromaDB begins work and reports an actionable error if it is too old. Python 3.12 is recommended but not required; Python 3.11–3.13 may work depending on dependency wheel availability. Use 64-bit Python and an Ollama version supported on your Windows system.
 
-1. Install Git, 64-bit Python 3.11 or newer, Ollama for Windows, and the latest Microsoft Visual C++ 2015-2022 Redistributable (x64). ChromaDB's native vector index depends on this runtime; versions older than 14.44.35211 can terminate Python during vector writes. Install or update it from <https://aka.ms/vs/17/release/vc_redist.x64.exe>, restart Windows if the installer requests it, then restart any open terminals. Open PowerShell and clone the repository:
+1. Install [Git](https://git-scm.com/downloads), 64-bit [Python](https://www.python.org/downloads/windows/) (3.12 recommended), [Ollama](https://ollama.com/download/) for Windows, and the latest Microsoft Visual C++ 2015-2022 Redistributable (x64). ChromaDB's native vector index depends on this runtime; versions older than 14.44.35211 can terminate Python during vector writes. Install or update it from <https://aka.ms/vs/17/release/vc_redist.x64.exe>, restart Windows if the installer requests it, then restart any open terminals. Open PowerShell and clone the repository:
 
    ```powershell
    git clone https://github.com/pzam0101/docmind.git
@@ -153,20 +166,20 @@ The Python application uses cross-platform Python packages and project-relative 
 2. Confirm Python is available and 64-bit:
 
    ```powershell
-   py -3 --version
-   py -3 -c "import struct; print(struct.calcsize('P') * 8)"
+   py -3.12 --version
+   py -3.12 -c "import struct; print(struct.calcsize('P') * 8)"
    ```
 
 3. From the project root, create a virtual environment and install the dependencies:
 
    ```powershell
-   py -3 -m venv .venv
+   py -3.12 -m venv .venv
    .\.venv\Scripts\python.exe --version
    .\.venv\Scripts\python.exe -m pip install --upgrade pip
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
 
-   Confirm the created environment reports Python 3.11 or newer and the architecture check prints `64`.
+   To use another installed version such as Python 3.11 or 3.13, replace `-3.12` with that version. Confirm the environment's version and that the architecture check prints `64`.
 
 4. Start or verify Ollama, then download the default models:
 
@@ -195,7 +208,35 @@ The Python application uses cross-platform Python packages and project-relative 
    .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
    ```
 
-   Visit <http://127.0.0.1:8000>. If a dependency has no compatible wheel for the selected Python version, use a Python version supported by that dependency or run DocMind in a compatible Linux environment such as WSL.
+   Visit <http://127.0.0.1:8000>.
+
+## Troubleshooting Python installations
+
+If installing dependencies fails around NumPy or ChromaDB, the selected Python version or platform may not have a compatible prebuilt wheel for the package version pip resolved. Pip may then try to compile NumPy from source, which requires native build tools. ChromaDB depends on NumPy, so a NumPy installation failure also prevents ChromaDB from installing.
+
+Python 3.12 is a practical fallback, not a requirement. To recreate only the local virtual environment, first deactivate it and close programs using it:
+
+Linux/macOS (from the repository root):
+
+```bash
+deactivate 2>/dev/null || true
+rm -r .venv
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+Windows PowerShell (from the repository root):
+
+```powershell
+Remove-Item -LiteralPath .\.venv -Recurse -Force
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+These commands remove only `.venv`; they do not delete uploaded documents or ChromaDB data. `requirements.txt` uses minimum dependency versions with no upper bounds or Python-version markers. No dependency pins were added for this integration; if the same failure continues, check the full pip error and the dependency's wheel availability for your interpreter and operating system.
 
 ## Use cases
 
@@ -213,14 +254,18 @@ Answers are generated from retrieved document context, but they can still be inc
 flowchart LR
     Browser["Browser UI<br/>Chat history and preferences in LocalStorage"]
     API["FastAPI application"]
-    PDF["PDF text extraction<br/>PyMuPDF"]
-    Chunks["Page-aware text chunks"]
+    Convert["Local MarkItDown conversion<br/>plugins disabled"]
+    PDF["PDF page handling<br/>PyMuPDF"]
+    Chunks["Text chunks<br/>page/sheet/slide metadata"]
     Embed["Ollama embedding model"]
     DB[("Persistent ChromaDB")]
     LLM["Selected Ollama chat model"]
 
-    Browser -->|"PDF upload"| API
-    API --> PDF --> Chunks --> Embed --> DB
+    Browser -->|"Document upload"| API
+    API -->|"Validate extension and content"| Convert
+    Convert -->|"PDF pages"| PDF
+    Convert -->|"Other supported files"| Chunks
+    PDF --> Chunks --> Embed --> DB
     Browser -->|"Question and recent history"| API
     API -->|"Query embedding"| Embed
     Embed --> API
@@ -231,7 +276,7 @@ flowchart LR
     API -->|"Answer and source references"| Browser
 ```
 
-Uploaded PDFs are stored in the project's `uploads/` directory. ChromaDB stores chunk text, embeddings, and source metadata under `CHROMA_PATH`, which defaults to the project-root `chroma_db/` directory. The frontend is served by FastAPI from `app/static/`; its CSS and JavaScript are served under `/static/`.
+Uploaded source files are stored in the project's `uploads/` directory. MarkItDown is called only with local file paths, with plugins disabled and no remote LLM or document-service client configured. ChromaDB stores extracted chunk text, embeddings, original filename/type, and available source-location metadata under `CHROMA_PATH`, which defaults to the project-root `chroma_db/` directory. The frontend is served by FastAPI from `app/static/`; its CSS and JavaScript are served under `/static/`.
 
 ## Performance and resource requirements
 
@@ -243,7 +288,7 @@ DocMind is a small FastAPI application with a plain HTML/CSS/JavaScript frontend
 |---|---|---|
 | `GET` | `/api/health` | Report Ollama connectivity, configured model availability, and ChromaDB collection status |
 | `GET` | `/api/models` | List models available from Ollama |
-| `POST` | `/api/upload` | Upload a PDF and start background indexing |
+| `POST` | `/api/upload` | Upload a supported document and start background indexing |
 | `GET` | `/api/jobs/{job_id}` | Read indexing progress |
 | `DELETE` | `/api/jobs/{job_id}` | Request cancellation of an upload or indexing job |
 | `GET` | `/api/documents` | List indexed documents |
@@ -265,8 +310,9 @@ Settings are read from process environment variables when the application starts
 | `CHUNK_OVERLAP` | `150` | Overlap between adjacent chunks; must be smaller than `CHUNK_SIZE`. |
 | `EMBED_BATCH_SIZE` | `16` | Chunks embedded in one ingestion batch. |
 | `TOP_K` | `5` | Default number of chunks retrieved. API requests can specify 1–20. |
-| `MAX_UPLOAD_MB` | `500` | Maximum accepted PDF upload size in megabytes. |
-| `OLLAMA_HOST` | Ollama client default | Optional host setting read by the Ollama Python client; the sample `.env.example` notes the default local address. |
+| `MAX_UPLOAD_MB` | `500` | Maximum accepted document upload size in megabytes. |
+| `OLLAMA_HOST` | Ollama client default | Optional host setting read by the Ollama Python client. Keep it on a local Ollama instance for local-only inference. |
+| `EXIFTOOL_PATH` | Detected from `PATH` when available | Optional path to local ExifTool; required to extract metadata from JPEG and PNG uploads. |
 
 The application does not load `.env` automatically. `.env.example` is a reference file; if you use it, export its values yourself. It sets `TOP_K=7`, which overrides the application default of `5` when that sample is loaded.
 
@@ -274,7 +320,7 @@ The chat model can also be chosen from the models reported by Ollama in the fron
 
 ## Testing
 
-The pytest suite uses FastAPI's `TestClient`, mocks Ollama requests, and uses temporary ChromaDB storage. It does not need a running Ollama service and does not use the project's persistent database or uploaded documents.
+The pytest suite uses FastAPI's `TestClient`, mocks Ollama requests, converts small documents locally, and uses temporary ChromaDB storage. It does not need a running Ollama service and does not use the project's persistent database or uploaded documents.
 
 ```bash
 python -m pip install -r requirements-dev.txt
@@ -290,12 +336,13 @@ On Windows, run the same commands through the virtual-environment interpreter:
 
 ## Limitations and privacy
 
-- DocMind accepts PDF files only. It extracts selectable text; OCR for scanned or image-only PDFs is not implemented.
+- DocMind accepts only the extensions listed above. Conversion quality depends on the source file and the format-specific MarkItDown converter. Unsupported, malformed, encrypted, or text-free files may fail conversion.
+- Scanned PDFs and image OCR are not supported. Images can contribute ExifTool metadata only; without metadata they may yield no searchable text. ZIP processing is subject to MarkItDown archive size, entry-count, and nesting limits.
 - Indexing job state is held in memory and is lost when the server restarts. Completed vectors persist in ChromaDB; uploading the same PDF again can resume indexing from chunks already present.
 - Chat history and appearance/model preferences are stored in browser LocalStorage, not in a server-side conversation database.
 - The application has no built-in authentication or authorization. Binding to `127.0.0.1` limits the web server to the local machine; do not expose it directly to an untrusted network.
 
-By default, uploaded files are stored under `uploads/`, and indexed text, vectors, and metadata are stored in the project-root `chroma_db/` directory. Embedding and answer-generation requests go to the Ollama host configured for the Python client. With Ollama and models configured for local inference, these requests stay on that host. A remote Ollama host or cloud-backed model can transmit document text or retrieved context outside the machine. Privacy therefore depends on the Ollama endpoint and model configuration; DocMind does not guarantee that data never leaves your machine.
+By default, uploaded files are stored under `uploads/`, and indexed text, vectors, and metadata are stored in the project-root `chroma_db/` directory. Document conversion itself runs locally through MarkItDown and local ExifTool when configured; DocMind does not configure MarkItDown plugins, Azure converters, remote image captioning, or OCR. Embedding and answer-generation requests go to the Ollama host configured for the Python client. Keep Ollama on the local machine to keep document text and retrieved context on that machine; setting `OLLAMA_HOST` to a remote host can transmit that content outside it. The web application has no built-in authentication.
 
 ## License
 
@@ -303,4 +350,4 @@ DocMind is open-source software licensed under the [MIT License](LICENSE). You m
 
 ## Conclusion
 
-DocMind is a practical document-based assistant built around PDF text extraction, ChromaDB retrieval, and Ollama. It can run without a dedicated GPU when the selected models support CPU inference; actual speed and resource use depend on the model and machine.
+DocMind is a practical multi-format document assistant built around local MarkItDown conversion, ChromaDB retrieval, and Ollama. It can run without a dedicated GPU when the selected models support CPU inference; actual speed and resource use depend on the model and machine.

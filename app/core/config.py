@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -24,5 +25,6 @@ CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
 EMBED_BATCH_SIZE = int(os.getenv("EMBED_BATCH_SIZE", "16"))
 TOP_K = int(os.getenv("TOP_K", "5"))
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "500"))
+EXIFTOOL_PATH = os.getenv("EXIFTOOL_PATH") or shutil.which("exiftool")
 THINKING_TOKEN_LIMIT = 512
 GENERATION_OPTIONS = {"temperature": 0.2, "top_p": 0.8}

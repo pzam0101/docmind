@@ -34,6 +34,7 @@ class DocumentSummary(BaseModel):
     file_hash: str
     filename: str
     chunks: int
+    document_type: str | None = None
 
 
 class DocumentListResponse(BaseModel):
