@@ -116,8 +116,8 @@ cd docmind
 Create a virtual environment using Python 3.12, then install the dependencies. Replace `python3.12` with the interpreter you have installed if using Python 3.11 or 3.13:
 
 ```bash
-python3.12 --version
-python3.12 -m venv .venv
+python3 --version
+python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
