@@ -26,7 +26,7 @@ EMBED_BATCH_SIZE = int(os.getenv("EMBED_BATCH_SIZE", "16"))
 TOP_K = int(os.getenv("TOP_K", "5"))
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "500"))
 EXIFTOOL_PATH = os.getenv("EXIFTOOL_PATH") or shutil.which("exiftool")
-GENERATION_MAX_TOKENS = int(os.getenv("GENERATION_MAX_TOKENS", "4096"))
+GENERATION_MAX_TOKENS = int(os.getenv("GENERATION_MAX_TOKENS", "10000"))
 OLLAMA_STREAM_TIMEOUT_SECONDS = float(
     os.getenv("OLLAMA_STREAM_TIMEOUT_SECONDS", "0")
 )

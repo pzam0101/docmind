@@ -311,7 +311,7 @@ Settings are read from process environment variables when the application starts
 | `EMBED_BATCH_SIZE` | `16` | Chunks embedded in one ingestion batch. |
 | `TOP_K` | `5` | Default number of chunks retrieved. API requests can specify 1–20. |
 | `MAX_UPLOAD_MB` | `500` | Maximum accepted document upload size in megabytes. |
-| `GENERATION_MAX_TOKENS` | `4096` | Maximum Ollama output tokens per answer. This is a cap, not a guarantee that every prompt/model context can use the full amount. |
+| `GENERATION_MAX_TOKENS` | `10000` | Maximum Ollama output tokens per answer. This is a cap, not a guarantee that every prompt/model context can use the full amount. |
 | `OLLAMA_STREAM_TIMEOUT_SECONDS` | `0` (disabled) | Optional HTTPX timeout for streamed Ollama requests. Set a positive number of seconds to enable it; the timeout applies to network inactivity, not total generation duration. |
 | `OLLAMA_HOST` | Ollama client default | Optional host setting read by the Ollama Python client. Keep it on a local Ollama instance for local-only inference. |
 | `EXIFTOOL_PATH` | Detected from `PATH` when available | Optional path to local ExifTool; required to extract metadata from JPEG and PNG uploads. |
