@@ -1,0 +1,1 @@
+The Ollama model initialization is intentionally defined as a one-shot service in the root `docker-compose.yml`. It waits for the Ollama API, pulls the configured embedding and chat models, and exits. DocMind starts only after this service completes successfully. Model files remain in the persistent `ollama_data` volume.

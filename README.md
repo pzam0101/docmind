@@ -19,6 +19,9 @@ DocMind is a self-hostable document assistant that converts supported local file
 
 ## Contents
 
+- [Quick start with Docker](#quick-start-with-docker-recommended)
+- [Docker deployment guide](DOCKER.md)
+
 - [Project overview](#project-overview)
 - [Key features](#key-features)
 - [Screenshots](#screenshots)
@@ -33,6 +36,30 @@ DocMind is a self-hostable document assistant that converts supported local file
 - [Testing](#testing)
 - [Limitations and privacy](#limitations-and-privacy)
 - [License](#license)
+
+
+
+## Quick start with Docker (recommended)
+
+Docker Compose runs DocMind, Ollama, and the embedded ChromaDB storage. You do not need to install Python, Ollama, ChromaDB, or the project dependencies on your host; only Docker Engine and Docker Compose v2 are required.
+
+```bash
+git clone https://github.com/pzam0101/docmind.git
+cd docmind
+docker compose up -d --build
+```
+
+Open [http://localhost:8000](http://localhost:8000). On first startup, Ollama downloads the default `bge-m3` embedding model and `qwen3.5:0.8b` chat model. This may take several minutes and requires internet access. Models, uploaded documents, and the ChromaDB index are stored in persistent Docker volumes.
+
+Useful commands:
+
+```bash
+docker compose logs -f docmind ollama-init
+docker compose ps
+docker compose down
+```
+
+For configuration, optional NVIDIA GPU support, persistent-data details, and troubleshooting, see **[DOCKER.md](DOCKER.md)**. The default setup uses CPU inference; NVIDIA Container Toolkit is required on the host only if you enable the GPU override.
 
 ## Project overview
 

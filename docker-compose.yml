@@ -1,0 +1,94 @@
+name: docmind
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: docmind-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    networks:
+      - docmind
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: docmind-ollama-init
+    restart: "no"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
+      LLM_MODEL: ${LLM_MODEL:-qwen3.5:0.8b}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        echo "Waiting for Ollama..."
+        until ollama list >/dev/null 2>&1; do sleep 2; done
+        echo "Pulling embedding model: $$EMBED_MODEL"
+        ollama pull "$$EMBED_MODEL"
+        if [ "$$LLM_MODEL" != "$$EMBED_MODEL" ]; then
+          echo "Pulling chat model: $$LLM_MODEL"
+          ollama pull "$$LLM_MODEL"
+        fi
+        echo "Required models are ready."
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks:
+      - docmind
+
+  docmind:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: docmind-app
+    restart: unless-stopped
+    ports:
+      - "${DOCMIND_PORT:-8000}:8000"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      CHROMA_PATH: /app/chroma_db
+      COLLECTION_NAME: ${COLLECTION_NAME:-pdf_knowledge}
+      EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
+      LLM_MODEL: ${LLM_MODEL:-qwen3.5:0.8b}
+      CHUNK_SIZE: ${CHUNK_SIZE:-1000}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-150}
+      EMBED_BATCH_SIZE: ${EMBED_BATCH_SIZE:-16}
+      TOP_K: ${TOP_K:-5}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-500}
+      GENERATION_MAX_TOKENS: ${GENERATION_MAX_TOKENS:-10000}
+      OLLAMA_STREAM_TIMEOUT_SECONDS: ${OLLAMA_STREAM_TIMEOUT_SECONDS:-0}
+      EXIFTOOL_PATH: /usr/bin/exiftool
+    volumes:
+      - chroma_data:/app/chroma_db
+      - uploads_data:/app/uploads
+    depends_on:
+      ollama-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=4)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - docmind
+
+volumes:
+  ollama_data:
+  chroma_data:
+  uploads_data:
+
+networks:
+  docmind:
+    driver: bridge

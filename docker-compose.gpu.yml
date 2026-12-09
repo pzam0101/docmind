@@ -1,0 +1,11 @@
+# Optional NVIDIA GPU support.
+# Requires NVIDIA drivers and NVIDIA Container Toolkit on the Docker host.
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
