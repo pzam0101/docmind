@@ -57,6 +57,31 @@ def test_split_text_uses_configured_overlap():
     ]
 
 
+def test_split_text_preserves_markdown_structure():
+    text = (
+        "| Item | Qty |\n"
+        "| --- | --- |\n"
+        "| Apple | 2 |\n\n"
+        "- Fruit\n"
+        "  - Apple\n\n"
+        "    example()"
+    )
+    assert split_text(text, size=len(text), overlap=0) == [text]
+
+
+def test_split_text_preserves_indentation_across_overlap():
+    assert split_text("List\n  - item", size=7, overlap=2) == [
+        "List\n  ",
+        "  - ite",
+        "tem",
+    ]
+
+
+def test_split_text_skips_whitespace_only_chunks():
+    assert split_text("abc   def", size=3, overlap=0) == ["abc", "def"]
+    assert split_text(" \n\t") == []
+
+
 def test_split_text_preserves_persian_unicode():
     text = "DocMind از متن فارسی پشتیبانی می‌کند."
 

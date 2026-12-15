@@ -45,8 +45,7 @@ def split_text(
     size: int = CHUNK_SIZE,
     overlap: int = CHUNK_OVERLAP,
 ) -> list[str]:
-    text = " ".join(text.split())
-    if not text:
+    if not text or text.isspace():
         return []
     if overlap >= size:
         raise ValueError("CHUNK_OVERLAP must be smaller than CHUNK_SIZE")
@@ -55,8 +54,8 @@ def split_text(
     start = 0
     while start < len(text):
         end = min(start + size, len(text))
-        chunk = text[start:end].strip()
-        if chunk:
+        chunk = text[start:end]
+        if not chunk.isspace():
             chunks.append(chunk)
         if end == len(text):
             break
