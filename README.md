@@ -381,6 +381,10 @@ node --test tests/test_sse_parser.js
 
 By default, uploaded files are stored under `uploads/`, and indexed text, vectors, and metadata are stored in the project-root `chroma_db/` directory. Document conversion itself runs locally through MarkItDown and local ExifTool when configured; DocMind does not configure MarkItDown plugins, Azure converters, remote image captioning, or OCR. Embedding and answer-generation requests go to the Ollama host configured for the Python client. Keep Ollama on the local machine to keep document text and retrieved context on that machine; setting `OLLAMA_HOST` to a remote host can transmit that content outside it. The web application has no built-in authentication.
 
+## Contributing
+
+Contributions are welcome! Please read our [Contributing Guidelines](CONTRIBUTING.md) before submitting a Pull Request.
+
 ## License
 
 DocMind is open-source software licensed under the [MIT License](LICENSE). You may use, modify, and redistribute DocMind, including for commercial purposes, subject to the license terms. The project license does not automatically apply to third-party dependencies, AI models, or external datasets; check their individual terms.
